@@ -1,7 +1,6 @@
 import { notifyOrganization } from "./operations";
 import { databaseEnabled, pool, query } from "./db";
 import { demoState } from "./demo-store";
-import { writeAuditLog } from "./audit";
 import type { SessionUser, SponsorshipOfferReply } from "./types";
 
 export async function getOfferReply(dealId: string): Promise<SponsorshipOfferReply | null> {
@@ -56,7 +55,6 @@ export async function replyToOffer(dealId: string, actor: SessionUser, decision:
     await client.query("UPDATE deals SET updated_at=now() WHERE id=$1", [dealId]);
     await notifyOrganization(client, deal.buyer_org_id, dealId, "وصل رد على عرض الرعاية", "Reply to your sponsorship offer");
     await client.query("COMMIT");
-    await writeAuditLog(actor, "offer_reply", "deal", dealId, null, { decision });
     return decision;
   } catch (error) {
     await client.query("ROLLBACK");

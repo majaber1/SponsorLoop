@@ -75,12 +75,30 @@ const { data: opp } = (
 assert(opp.id);
 assert.equal(await auditCount(opp.id, "opportunity_created"), 1, "opportunity_created audit");
 
+// Create campaign (required for offer-reply flow)
+const { data: campaign } = (
+  await request("/api/campaigns", {
+    status: 201,
+    cookie: sponsorCookie,
+    body: {
+      title: "Audit Test Campaign",
+      objective: "awareness",
+      city: "Riyadh",
+      audience: ["technology"],
+      budget: 10000,
+      startsOn: "2027-06-01",
+      endsOn: "2027-06-30",
+    },
+  })
+).content;
+assert(campaign.id);
+
 // Create deal
 const { data: deal } = (
   await request("/api/deals", {
     status: 201,
     cookie: sponsorCookie,
-    body: { opportunityId: opp.id, amount: 10000 },
+    body: { opportunityId: opp.id, campaignId: campaign.id, amount: 10000 },
   })
 ).content;
 assert(deal.id);
@@ -114,15 +132,15 @@ await request(`/api/deals/${deal.id}`, {
 });
 assert.equal(await auditCount(deal.id, "stage_changed"), 1, "stage_changed audit");
 
-// Test 5: B cannot approve own evidence (seller can't do evidence_approved)
+// Test 5: Owner cannot skip to milestone_approved from rights_holder_review
 await request(`/api/deals/${deal.id}`, {
   method: "PATCH",
   cookie: ownerCookie,
-  body: { stage: "evidence_approved" },
+  body: { stage: "milestone_approved" },
   status: 409,
 });
 
-// Test 6: Invalid stage jumps return 409
+// Test 6: Sponsor cannot jump to completed
 await request(`/api/deals/${deal.id}`, {
   method: "PATCH",
   cookie: sponsorCookie,
