@@ -116,53 +116,7 @@ function demoStore() {
   return globalGrowth.sponsorLoopGrowthDemo;
 }
 
-const schema = [
-  `CREATE TABLE IF NOT EXISTS growth_leads(
-    id uuid PRIMARY KEY,
-    side text NOT NULL CHECK(side IN ('creator','brand')),
-    name text NOT NULL,
-    handle text,
-    platform text NOT NULL,
-    profile_url text,
-    source text NOT NULL,
-    city text,
-    categories jsonb NOT NULL DEFAULT '[]',
-    audience jsonb NOT NULL DEFAULT '[]',
-    followers integer NOT NULL DEFAULT 0,
-    avg_views integer NOT NULL DEFAULT 0,
-    engagement_rate numeric NOT NULL DEFAULT 0,
-    rate_min numeric NOT NULL DEFAULT 0,
-    rate_max numeric NOT NULL DEFAULT 0,
-    budget_min numeric NOT NULL DEFAULT 0,
-    budget_max numeric NOT NULL DEFAULT 0,
-    mawthooq_status text NOT NULL DEFAULT 'unknown',
-    mawthooq_reference text,
-    status text NOT NULL DEFAULT 'discovered',
-    qualification_score integer NOT NULL DEFAULT 0,
-    notes text,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now()
-  )`,
-  `CREATE TABLE IF NOT EXISTS growth_outreach(
-    id uuid PRIMARY KEY,
-    lead_id uuid NOT NULL REFERENCES growth_leads(id) ON DELETE CASCADE,
-    channel text NOT NULL,
-    status text NOT NULL DEFAULT 'draft',
-    message_ar text NOT NULL,
-    message_en text NOT NULL,
-    approved_by uuid REFERENCES users(id),
-    created_at timestamptz NOT NULL DEFAULT now(),
-    approved_at timestamptz,
-    sent_at timestamptz
-  )`,
-  `CREATE INDEX IF NOT EXISTS idx_growth_leads_side_status ON growth_leads(side,status)`,
-  `CREATE INDEX IF NOT EXISTS idx_growth_outreach_status ON growth_outreach(status)`
-];
 
-export async function ensureGrowthEngine() {
-  if (!databaseEnabled) return;
-  for (const statement of schema) await query(statement);
-}
 
 export function scoreLead(lead: Pick<GrowthLead, "side" | "followers" | "avgViews" | "engagementRate" | "rateMin" | "rateMax" | "budgetMin" | "budgetMax" | "categories" | "mawthooqStatus">) {
   const activity = Math.min(100, (lead.avgViews / Math.max(1000, lead.followers * 0.25)) * 100);
@@ -189,7 +143,6 @@ function rowToLead(row: any): GrowthLead {
 
 export async function listGrowthLeads(): Promise<GrowthLead[]> {
   if (!databaseEnabled) return demoStore().leads;
-  await ensureGrowthEngine();
   const result = await query<any>("SELECT * FROM growth_leads ORDER BY qualification_score DESC, created_at DESC LIMIT 300");
   return result.rows.map(rowToLead);
 }
@@ -202,7 +155,6 @@ export async function createGrowthLead(input: Omit<GrowthLead, "id" | "status" |
     demoStore().leads.unshift(base);
     return base;
   }
-  await ensureGrowthEngine();
   await query(`INSERT INTO growth_leads(
     id,side,name,handle,platform,profile_url,source,city,categories,audience,followers,avg_views,engagement_rate,rate_min,rate_max,budget_min,budget_max,mawthooq_status,mawthooq_reference,status,qualification_score,notes
   ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`, [
@@ -219,7 +171,6 @@ export async function updateGrowthLead(id: string, patch: Partial<Pick<GrowthLea
     lead.qualificationScore = scoreLead(lead);
     return lead;
   }
-  await ensureGrowthEngine();
   const current = await query<any>("SELECT * FROM growth_leads WHERE id=$1", [id]);
   if (!current.rows[0]) return null;
   const lead = rowToLead(current.rows[0]);
@@ -254,7 +205,6 @@ export async function createOutreachDraft(leadId: string, channel: GrowthOutreac
     demoStore().outreach.unshift(item);
     return item;
   }
-  await ensureGrowthEngine();
   await query("INSERT INTO growth_outreach(id,lead_id,channel,status,message_ar,message_en) VALUES($1,$2,$3,'draft',$4,$5)", [item.id, leadId, channel, item.messageAr, item.messageEn]);
   return item;
 }
@@ -268,7 +218,6 @@ export async function updateOutreach(id: string, status: OutreachStatus, approve
     if (status === "sent") item.sentAt = now();
     return item;
   }
-  await ensureGrowthEngine();
   const approvedAt = status === "approved" ? "now()" : "approved_at";
   const sentAt = status === "sent" ? "now()" : "sent_at";
   const result = await query<any>(`UPDATE growth_outreach SET status=$2,approved_by=CASE WHEN $2='approved' THEN $3::uuid ELSE approved_by END,approved_at=${approvedAt},sent_at=${sentAt} WHERE id=$1 RETURNING *`, [id, status, approvedBy ?? null]);
@@ -277,7 +226,6 @@ export async function updateOutreach(id: string, status: OutreachStatus, approve
 
 export async function listGrowthOutreach(): Promise<GrowthOutreach[]> {
   if (!databaseEnabled) return demoStore().outreach;
-  await ensureGrowthEngine();
   const result = await query<any>(`SELECT go.*,gl.name AS lead_name,gl.side FROM growth_outreach go JOIN growth_leads gl ON gl.id=go.lead_id ORDER BY go.created_at DESC LIMIT 200`);
   return result.rows.map((row: any) => ({
     id: row.id, leadId: row.lead_id, leadName: row.lead_name, side: row.side, channel: row.channel, status: row.status,

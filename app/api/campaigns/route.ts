@@ -4,7 +4,7 @@ import { createCampaign } from "@/lib/repository";
 import { getSession } from "@/lib/session";
 import { databaseEnabled } from "@/lib/db";
 
-const schema = z.object({ title: z.string().min(3), objective: z.string().min(2), budget: z.number().positive(), city: z.string().optional(), categories: z.array(z.enum(["events", "creators", "podcasts", "sports", "digital", "ooh", "community", "gaming"])).optional(), audience: z.array(z.string()).optional() });
+const schema = z.object({ title: z.string().min(3), objective: z.string().min(2), budget: z.number().positive(), city: z.string().optional(), categories: z.array(z.enum(["events", "creators", "podcasts", "sports", "digital", "ooh", "community", "gaming"])).optional(), audience: z.array(z.string()).optional(), startsOn: z.iso.date().optional(), endsOn: z.iso.date().optional() }).refine(value => !value.startsOn || !value.endsOn || value.startsOn <= value.endsOn, { path: ["endsOn"], message: "End date must follow the start date" });
 export async function POST(request: Request) {
   const user = await getSession();
   if (databaseEnabled && !user) return NextResponse.json({ error: "Authentication required" }, { status: 401 });

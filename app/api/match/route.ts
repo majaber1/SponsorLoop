@@ -36,8 +36,8 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "Invalid matching request" }, { status: 400 });
   const opportunities = await listOpportunities();
-  const matches = matchOpportunities(parsed.data, opportunities).slice(0, 8);
+  const matches = matchOpportunities(parsed.data, opportunities.filter(item => item.startingPrice <= parsed.data.budget)).slice(0, 8);
   const session = await getSession();
-  const ai = session ? await explainWithOpenAI({ campaign: parsed.data, matches: matches.slice(0, 5).map((m) => ({ id: m.opportunity.id, score: m.score, titleAr: m.opportunity.titleAr, titleEn: m.opportunity.titleEn, startingPrice: m.opportunity.startingPrice, reasonsAr: m.reasonsAr, reasonsEn: m.reasonsEn })) }) : null;
+  const ai = session && matches.length ? await explainWithOpenAI({ campaign: parsed.data, matches: matches.slice(0, 5).map((m) => ({ id: m.opportunity.id, score: m.score, titleAr: m.opportunity.titleAr, titleEn: m.opportunity.titleEn, startingPrice: m.opportunity.startingPrice, reasonsAr: m.reasonsAr, reasonsEn: m.reasonsEn })) }) : null;
   return NextResponse.json({ data: matches, mode: ai ? "deterministic+openai" : "deterministic", aiNarrative: ai?.data ?? null, aiModel: ai?.model ?? null });
 }

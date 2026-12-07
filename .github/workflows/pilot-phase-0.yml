@@ -1,0 +1,52 @@
+name: Pilot Phase 0 checks
+on:
+  pull_request:
+  push:
+    branches: [codex/pilot-phase-0]
+
+jobs:
+  foundations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: sponsorloop_qa
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:matching
+      - run: npm run build -- --webpack
+      - run: npm run typecheck -- --incremental false
+      - name: Verify production fails closed without a database
+        run: |
+          npm start -- --hostname 127.0.0.1 --port 3218 > /tmp/sponsorloop-closed.log 2>&1 &
+          for i in {1..30}; do
+            if curl -s -o /dev/null http://127.0.0.1:3218/api/health; then break; fi
+            sleep 1
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3218/api/campaigns)" = 503
+      - name: Apply migrations and run PostgreSQL journey checks
+        env:
+          DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/sponsorloop_qa
+          SESSION_SECRET: sponsorloop-isolated-ci-test-key-not-for-deployment
+          QA_URL: http://127.0.0.1:3219
+        run: |
+          npm run db:migrate
+          npm start -- --hostname 127.0.0.1 --port 3219 > /tmp/sponsorloop-journey.log 2>&1 &
+          for i in {1..30}; do
+            if curl -fsS "${QA_URL}/api/health" > /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/journey-smoke.mjs || { cat /tmp/sponsorloop-journey.log; exit 1; }
