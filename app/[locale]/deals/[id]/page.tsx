@@ -1,3 +1,5 @@
+import { OfferReply } from "@/components/offer-reply";
+import { getOfferReply } from "@/lib/offer-replies";
 import { notFound } from "next/navigation";
 import { DealStageClient } from "@/components/deal-stage-client";
 import { DealMessages } from "@/components/deal-messages";
@@ -19,13 +21,8 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
     <section className="page-section">
       <div className="container narrow-wide">
         <div className="page-title">
-          <span className="eyebrow">Deal #{deal.id.slice(-6)}</span>
           <h1>{deal.title}</h1>
-          <p>
-            {ar
-              ? "كل تغيير مرحلة يجب أن يعكس حدثًا حقيقيًا؛ لا يتم اعتبار الدفع أو التوقيع ناجحًا دون مزود خارجي فعلي."
-              : "Stage changes must reflect real events; payment and signature are never marked successful without a real external provider."}
-          </p>
+          <p>{ar ? "تابع عرض الرعاية وتبادل الردود مع الطرف الآخر." : "Track the sponsorship offer and reply to the other party."}</p>
         </div>
         <div className="panel deal-room">
           <div className="deal-summary">
@@ -39,13 +36,16 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
             </div>
             <div>
               <small>{ar ? "الحالة الحالية" : "Current stage"}</small>
-              <strong className={`stage-pill stage-${deal.stage}`}>{deal.stage}</strong>
+              <strong className={`stage-pill stage-${deal.stage}`}>{deal.stage === "offer_submitted" ? (ar ? "تم إرسال العرض" : "Offer sent") : deal.stage.replaceAll("_", " ")}</strong>
             </div>
           </div>
-          <DealStageClient locale={locale} id={deal.id} initial={deal.stage} />
-
-          {/* Deal Messages / Activity Timeline */}
+          {deal.campaignId && <OfferReply dealId={deal.id} locale={locale} initial={await getOfferReply(deal.id)}
+            canReply={session?.organizationId === deal.sellerOrgId && (deal.stage === "offer_submitted" || deal.stage === "rights_holder_review")} />}
           <DealMessages locale={locale} dealId={deal.id} />
+          <details className="deal-advanced">
+            <summary>{ar ? "إدارة الصفقة والمستندات" : "Deal management and documents"}</summary>
+            <DealStageClient locale={locale} id={deal.id} initial={deal.stage} />
+          </details>
 
           <div className="deal-sections">
             <div className="deal-box">

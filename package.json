@@ -8,9 +8,12 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:matching": "tsc -p tsconfig.match.json && node .tmp-match-test/tests/test-matching.js",
-    "test:prod": "node scripts/production-smoke.mjs"
+    "test:prod": "node scripts/production-smoke.mjs",
+    "db:migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "bcryptjs": "^3.0.0",
     "jose": "^6.0.0",
     "next": "^16.0.0",

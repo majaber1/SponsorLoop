@@ -8,12 +8,12 @@ const categoryLabel = {
   en: { events: "Events", creators: "Creators", podcasts: "Podcasts & media", sports: "Sports", digital: "Digital platforms", ooh: "OOH", community: "Universities & communities", gaming: "Gaming & esports", athletes: "Athletes", hackathons: "Hackathons & competitions", clubs: "Clubs & societies" }
 };
 
-export function OpportunityCard({ locale, item, score, compact }: { locale: Locale; item: Opportunity; score?: number; compact?: boolean }) {
+export function OpportunityCard({ locale, item, score, compact, campaignId }: { locale: Locale; item: Opportunity; score?: number; compact?: boolean; campaignId?: string }) {
   const ar = locale === "ar";
 
   if (compact) {
     return (
-      <Link href={localePath(locale, `opportunities/${item.id}`)} className="opportunity-list-item">
+      <Link href={localePath(locale, `opportunities/${item.id}`) + (campaignId ? `?campaignId=${encodeURIComponent(campaignId)}` : "")} className="opportunity-list-item">
         <div className={`list-item-badge cover-${item.category}`}>
           <span>{item.organizationNameEn.slice(0, 2).toUpperCase()}</span>
         </div>
@@ -55,7 +55,7 @@ export function OpportunityCard({ locale, item, score, compact }: { locale: Loca
           <div><small>{ar ? "وصول تقديري" : "Est. reach"}</small><strong>{item.estimatedReach.toLocaleString(ar ? "ar-SA" : "en-US")}</strong></div>
         </div>
         <div className="card-footer">
-          <Link className="card-link" href={localePath(locale, `opportunities/${item.id}`)}>{ar ? "عرض الفرصة" : "View opportunity"}<Chevron size={17}/></Link>
+          <Link className="card-link" href={localePath(locale, `opportunities/${item.id}`) + (campaignId ? `?campaignId=${encodeURIComponent(campaignId)}` : "")}>{ar ? "عرض الفرصة" : "View opportunity"}<Chevron size={17}/></Link>
           <span className="trust-mini">{item.trustScore}/100</span>
         </div>
       </div>

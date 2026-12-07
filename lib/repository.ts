@@ -1,9 +1,10 @@
+import { canAdvanceDeal } from "./deal-transitions";
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { databaseEnabled, pool, query } from "./db";
 import { demoState } from "./demo-store";
 import type { CampaignInput, Deal, DealStage, Opportunity, OpportunityCategory, SessionUser, SponsorshipRequest } from "./types";
-import { ensureOperations } from "./operations";
+import { notifyOrganization } from "./operations";
 
 function rowToOpportunity(row: any): Opportunity {
   return {
@@ -137,9 +138,19 @@ export async function createCampaign(input: CampaignInput, organizationId?: stri
   if (!organizationId) throw new Error("organizationId is required");
   const result = await query<any>(`
     INSERT INTO campaigns (organization_id, owner_user_id, title, objective, target_audience, budget, starts_at, ends_at)
-    VALUES ($1,$2,$3,$4,$5::jsonb,$6,NULL,NULL) RETURNING *
-  `, [organizationId, userId ?? null, input.title, input.objective, JSON.stringify({ segments: input.audience ?? [], city: input.city, categories: input.categories ?? [] }), input.budget]);
+    VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8) RETURNING *
+  `, [organizationId, userId ?? null, input.title, input.objective, JSON.stringify({ segments: input.audience ?? [], city: input.city, categories: input.categories ?? [] }), input.budget, input.startsOn ? input.startsOn + "T00:00:00+03:00" : null, input.endsOn ? input.endsOn + "T23:59:59+03:00" : null]);
   return result.rows[0];
+}
+
+export async function getCampaignBudget(id: string, organizationId?: string): Promise<number | null> {
+  if (!databaseEnabled) return demoState.campaigns.find(campaign => campaign.id === id)?.budget ?? null;
+  if (!organizationId) return null;
+  const result = await query<{ budget: string }>(
+    "SELECT budget FROM campaigns WHERE id::text=$1 AND organization_id=$2",
+    [id, organizationId]
+  );
+  return result.rows[0] ? Number(result.rows[0].budget) : null;
 }
 
 export async function listDeals(orgId?: string, all = false): Promise<Deal[]> {
@@ -182,61 +193,115 @@ export async function createDeal(input: { opportunityId: string; campaignId?: st
   const opportunity = await getOpportunity(input.opportunityId);
   if (!opportunity) throw new Error("Opportunity not found");
   if (!databaseEnabled) {
+    const buyerOrgId = input.buyerOrgId ?? "org-demo-brand";
+    const existing = input.campaignId && demoState.deals.find(deal =>
+      deal.campaignId === input.campaignId && deal.opportunityId === opportunity.id && deal.buyerOrgId === buyerOrgId
+    );
+    if (existing) return existing;
     const deal: Deal = {
       id: `deal-${randomUUID()}`,
       opportunityId: opportunity.id,
       campaignId: input.campaignId,
-      buyerOrgId: input.buyerOrgId ?? "org-demo-brand",
+      buyerOrgId,
       sellerOrgId: opportunity.organizationId,
       title: opportunity.titleEn,
       counterparty: opportunity.organizationNameEn,
       amount: input.amount ?? opportunity.startingPrice,
       currency: "SAR",
-      stage: "inquiry",
+      stage: input.campaignId ? "offer_submitted" : "inquiry",
       updatedAt: new Date().toISOString()
     };
     demoState.deals.unshift(deal);
     return deal;
   }
   if (!input.buyerOrgId) throw new Error("buyerOrgId is required");
-  await ensureOperations();
-  const result = await query<any>(`
+
+  const values = [input.campaignId ?? null, input.opportunityId, input.buyerOrgId, opportunity.organizationId,
+    input.campaignId ? "offer_submitted" : "inquiry", input.amount ?? opportunity.startingPrice];
+  const insert = `
     INSERT INTO deals (campaign_id,opportunity_id,buyer_org_id,seller_org_id,stage,agreed_amount)
-    VALUES ($1,$2,$3,$4,'inquiry',$5) RETURNING *
-  `, [input.campaignId ?? null, input.opportunityId, input.buyerOrgId, opportunity.organizationId, input.amount ?? opportunity.startingPrice]);
-  return result.rows[0];
+    VALUES ($1,$2,$3,$4,$5,$6) RETURNING *
+  `;
+  if (!input.campaignId) return (await query(insert, values)).rows[0];
+
+  if (!pool) throw new Error("Database unavailable");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const offerKey = JSON.stringify([input.buyerOrgId, input.campaignId, opportunity.id]);
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [offerKey]);
+    const existing = await client.query(
+      "SELECT * FROM deals WHERE campaign_id=$1 AND opportunity_id=$2 AND buyer_org_id=$3 ORDER BY created_at LIMIT 1",
+      [input.campaignId, opportunity.id, input.buyerOrgId]
+    );
+    const result = existing.rows[0] ?? (await client.query(insert, values)).rows[0];
+    if (!existing.rows[0]) {
+      await notifyOrganization(client, opportunity.organizationId, result.id, "وصل عرض رعاية جديد", "New sponsorship offer");
+    }
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
-export async function updateDealStage(id: string, stage: DealStage, actorOrgId?: string, isAdmin = false) {
+export async function updateDealStage(id: string, stage: DealStage, actor: SessionUser) {
+  const sideFor = (buyer: string, seller: string) =>
+    actor.organizationId === buyer ? "buyer" : actor.organizationId === seller ? "seller" : actor.role === "admin" ? "admin" : null;
+
   if (!databaseEnabled) {
-    const deal = demoState.deals.find((x) => x.id === id);
-    if (!deal) return null;
+    const deal = demoState.deals.find(item => item.id === id);
+    const side = deal && sideFor(deal.buyerOrgId, deal.sellerOrgId);
+    if (!deal || !side) return null;
+    if (!canAdvanceDeal(deal.stage, stage, side)) return { status: "conflict" } as const;
     deal.stage = stage;
     deal.updatedAt = new Date().toISOString();
-    return deal;
+    return { status: "updated", data: deal } as const;
   }
-  if (!actorOrgId && !isAdmin) return null;
-  await ensureOperations();
-  if (stage === "signed") {
-    const signed = await query<any>("SELECT id FROM deal_contracts WHERE deal_id=$1 AND status='signed' AND signature_reference IS NOT NULL", [id]);
-    if (!signed.rows[0]) return null;
+
+  if (!pool) throw new Error("Database unavailable");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows: [deal] } = await client.query<{ stage: DealStage; buyer_org_id: string; seller_org_id: string }>(
+      "SELECT stage, buyer_org_id, seller_org_id FROM deals WHERE id::text=$1 AND ($3::boolean OR buyer_org_id=$2 OR seller_org_id=$2) FOR UPDATE",
+      [id, actor.organizationId, actor.role === "admin"],
+    );
+    const side = deal && sideFor(deal.buyer_org_id, deal.seller_org_id);
+    if (!deal || !side) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    const openDispute = stage === "completed" && (await client.query(
+      "SELECT 1 FROM deal_disputes WHERE deal_id=$1 AND status='open' LIMIT 1", [id],
+    )).rowCount;
+    if (!canAdvanceDeal(deal.stage, stage, side) || openDispute) {
+      await client.query("ROLLBACK");
+      return { status: "conflict" } as const;
+    }
+
+    const { rows: [updated] } = await client.query("UPDATE deals SET stage=$2, updated_at=now() WHERE id=$1 RETURNING *", [id, stage]);
+    const before = JSON.stringify({ stage: deal.stage });
+    const after = JSON.stringify({ stage });
+    await client.query(
+      "INSERT INTO deal_events (deal_id,actor_user_id,event_type,payload) VALUES ($1,$2,'stage_changed',$3::jsonb)",
+      [id, actor.id, after],
+    );
+    await client.query(
+      "INSERT INTO audit_log (user_id,organization_id,action,entity_type,entity_id,before_state,after_state) VALUES ($1,$2,'stage_changed','deal',$3,$4::jsonb,$5::jsonb)",
+      [actor.id, actor.organizationId, id, before, after],
+    );
+    await client.query("COMMIT");
+    return { status: "updated", data: updated } as const;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
-  if (["funded", "settled"].includes(stage)) {
-    if (!process.env.PSP_PROVIDER) return null;
-    const paid = await query<any>("SELECT id FROM deal_payments WHERE deal_id=$1 AND status='verified' LIMIT 1", [id]);
-    if (!paid.rows[0]) return null;
-  }
-  if (stage === "completed") {
-    const open = await query<any>("SELECT id FROM deal_disputes WHERE deal_id=$1 AND status='open' LIMIT 1", [id]);
-    if (open.rows[0]) return null;
-  }
-  const result = isAdmin
-    ? await query<any>("UPDATE deals SET stage=$2,updated_at=now() WHERE id=$1 RETURNING *", [id, stage])
-    : await query<any>("UPDATE deals SET stage=$2,updated_at=now() WHERE id=$1 AND (buyer_org_id=$3 OR seller_org_id=$3) RETURNING *", [id, stage, actorOrgId]);
-  if (result.rows[0]) {
-    await query("INSERT INTO deal_events (deal_id,event_type,payload) VALUES ($1,'stage_changed',$2::jsonb)", [id, JSON.stringify({ stage })]);
-  }
-  return result.rows[0] ?? null;
 }
 
 export async function authenticate(email: string, password: string): Promise<SessionUser | null> {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DealMessage, Locale } from "@/lib/types";
 import { MessageCircle, Send } from "./icons";
 
@@ -10,47 +10,67 @@ export function DealMessages({ locale, dealId }: { locale: Locale; dealId: strin
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
 
-  useEffect(() => {
-    fetch(`/api/deals/${dealId}/messages`)
-      .then((r) => r.json())
-      .then((j) => setMessages(j.data ?? []));
-  }, [dealId]);
+  const submitting = useRef(false);
+  const [error, setError] = useState("");
 
-  const send = async () => {
-    if (!text.trim()) return;
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/deals/${dealId}/messages`, { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error("Unable to load deal replies");
+        return response.json();
+      })
+      .then(result => setMessages(result.data ?? []))
+      .catch(() => {
+        if (!controller.signal.aborted) setError(ar ? "تعذّر تحميل الردود." : "Could not load replies.");
+      });
+    return () => controller.abort();
+  }, [dealId, ar]);
+
+  async function send(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!text.trim() || submitting.current) return;
+    submitting.current = true;
     setSending(true);
-    const r = await fetch(`/api/deals/${dealId}/messages`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ message: text, senderName: "Demo Brand", senderRole: "buyer" })
-    });
-    if (r.ok) {
-      const j = await r.json();
-      setMessages((prev) => [j.data, ...prev]);
+    setError("");
+    try {
+      const response = await fetch(`/api/deals/${dealId}/messages`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message: text }),
+      });
+      if (!response.ok) throw new Error("Unable to send reply");
+      const { data } = await response.json();
+      setMessages(previous => [data, ...previous]);
       setText("");
+    } catch {
+      setError(ar ? "تعذّر إرسال الرد." : "Could not send the reply.");
+    } finally {
+      submitting.current = false;
+      setSending(false);
     }
-    setSending(false);
-  };
+  }
 
   return (
     <div className="deal-messages-section">
       <div className="panel-head">
         <div>
-          <strong><MessageCircle size={16} /> {ar ? "سجل المحادثات" : "Deal Activity"}</strong>
+          <strong><MessageCircle size={16} /> {ar ? "الردود على العرض" : "Offer replies"}</strong>
           <small>{ar ? "التواصل داخل الصفقة" : "In-deal communication"}</small>
         </div>
       </div>
-      <div className="msg-compose">
+      <form className="msg-compose" onSubmit={send}>
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={ar ? "اكتب رسالة..." : "Type a message..."}
-          onKeyDown={(e) => { if (e.key === "Enter") send(); }}
+          aria-label={ar ? "رد على العرض" : "Reply to the offer"} maxLength={5000}
         />
-        <button className="button button-primary compact" onClick={send} disabled={sending || !text.trim()}>
+        <button className="button button-primary compact" type="submit" aria-label={ar ? "أرسل الرد" : "Send reply"} disabled={sending || !text.trim()}>
           <Send size={16} />
         </button>
-      </div>
+      </form>
+      {error && <p role="alert" className="error-text">{error}</p>}
       <div className="msg-list">
         {messages.map((m) => (
           <div key={m.id} className={`msg-item msg-${m.senderRole}`}>

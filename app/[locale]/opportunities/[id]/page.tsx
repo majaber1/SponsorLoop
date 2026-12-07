@@ -6,7 +6,7 @@ import { Check, Phone, Shield } from "@/components/icons";
 import { isLocale, localePath } from "@/lib/i18n";
 import { getOpportunity } from "@/lib/repository";
 
-export default async function OpportunityPage({ params }: { params: Promise<{ locale: string; id: string }> }) {
+export default async function OpportunityPage({ params, searchParams }: { params: Promise<{ locale: string; id: string }>; searchParams: Promise<{ campaignId?: string }> }) {
   const { locale: raw, id } = await params;
   if (!isLocale(raw)) return null;
   const item = await getOpportunity(id);
@@ -62,7 +62,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ lo
           <div className="booking-stat"><span>{ar ? "المدينة" : "City"}</span><b>{item.city}</b></div>
           <div className="booking-stat"><span>CPM</span><b>{cpm} SAR</b></div>
           <div className="booking-stat"><span>{ar ? "حالة التحقق" : "Verification"}</span><b className={item.verified ? "status-good" : ""}>{item.verified ? (ar ? "موثّقة" : "Verified") : (ar ? "قيد التحقق" : "Pending")}</b></div>
-          <StartDealButton locale={raw} opportunityId={item.id} amount={item.startingPrice} />
+          <StartDealButton locale={raw} opportunityId={item.id} amount={item.startingPrice} campaignId={(await searchParams).campaignId} />
           <a className="button button-whatsapp full" href="https://wa.me/966500000000" target="_blank" rel="noopener noreferrer">
             <Phone size={16} />
             {ar ? "تواصل عبر واتساب" : "Contact via WhatsApp"}
