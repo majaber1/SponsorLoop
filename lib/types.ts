@@ -38,6 +38,8 @@ export type Opportunity = {
 export type CampaignInput = {
   title: string;
   objective: string;
+  startsOn?: string;
+  endsOn?: string;
   budget: number;
   city?: string;
   categories?: OpportunityCategory[];
@@ -175,3 +177,6 @@ export type Deal = {
   stage: DealStage;
   updatedAt: string;
 };
+
+export const sponsorshipOfferReplies = ["accepted", "declined", "changes_requested"] as const;
+export type SponsorshipOfferReply = (typeof sponsorshipOfferReplies)[number];

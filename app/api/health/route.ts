@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { databaseEnabled, query } from "@/lib/db";
 
 export async function GET() {
-  let database = "demo";
+  let database = process.env.NODE_ENV === "production" ? "not_configured" : "demo";
   if (databaseEnabled) {
     try {
       await query("SELECT 1");
@@ -20,7 +20,7 @@ export async function GET() {
   ].every((key) => Boolean(process.env[key]));
 
   return NextResponse.json({
-    status: database === "error" ? "degraded" : "ok",
+    status: database === "error" || database === "not_configured" ? "degraded" : "ok",
     app: "SponsorLoop",
     version: "2.0.0",
     database,
