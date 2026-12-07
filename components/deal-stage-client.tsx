@@ -11,7 +11,32 @@ export function DealStageClient({locale,id,initial}:{locale:Locale;id:string;ini
   useEffect(()=>{void load()},[]);
   async function call(action:string,payload:any={}){setBusy(true);setError("");const r=await fetch(`/api/deals/${id}/operations`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action,...payload})});const j=await r.json();if(!r.ok)setError(j.error||"Failed");else{await load();if(action==="createProposal"||action==="draftProposalWithAi")setStage("offer_submitted");if(action==="createContract")setStage("contract_draft")}setBusy(false)}
   async function advance(){const next=stages[stages.indexOf(stage)+1];if(!next)return;setBusy(true);setError("");const r=await fetch(`/api/deals/${id}`,{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({stage:next})});const j=await r.json();if(r.ok)setStage(next);else setError(j.error||"Failed");setBusy(false)}
-  async function upload(file?:File){if(!file)return;setBusy(true);setError("");const p=await fetch("/api/uploads",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"presign",dealId:id,category:"proposal",fileName:file.name,contentType:file.type,sizeBytes:file.size})});const pj=await p.json();if(!p.ok){setError(pj.error||"Upload unavailable");setBusy(false);return}const put=await fetch(pj.uploadUrl,{method:"PUT",headers:pj.headers,body:file});if(!put.ok){setError("Upload failed");setBusy(false);return}await fetch("/api/uploads",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"complete",dealId:id,category:"proposal",objectKey:pj.objectKey,fileName:file.name,contentType:file.type,sizeBytes:file.size})});await load();setBusy(false)}
+  async function upload(file?: File) {
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    try {
+      const metadata = { dealId: id, category: "proposal", fileName: file.name, contentType: file.type, sizeBytes: file.size };
+      const grant = await fetch("/api/uploads", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "presign", ...metadata }),
+      });
+      if (!grant.ok) throw new Error("Upload authorization failed");
+      const { uploadUrl, objectKey, headers } = await grant.json();
+      const uploaded = await fetch(uploadUrl, { method: "PUT", headers, body: file });
+      if (!uploaded.ok) throw new Error("Upload failed");
+      const verified = await fetch("/api/uploads", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "complete", dealId: id, objectKey }),
+      });
+      if (!verified.ok) throw new Error("Upload verification failed");
+      await load();
+    } catch {
+      setError(ar ? "تعذّر رفع الملف أو التحقق منه." : "Could not upload or verify the file.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const askPayment=()=>{const value=window.prompt(ar?"قيمة الدفعة بالريال":"Payment amount in SAR");if(value&&Number(value)>0)void call("recordPayment",{amount:Number(value),milestone:stage,provider:"bank_transfer"})};
   const askDispute=()=>{const reason=window.prompt(ar?"سبب النزاع":"Dispute reason");if(reason)void call("openDispute",{reason,description:reason})};
   return <div>

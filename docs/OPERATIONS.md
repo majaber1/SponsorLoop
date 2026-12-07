@@ -44,3 +44,19 @@ cookies from before this migration require a new sign-in. Confirm logout
 revokes that specific session and that the same account's other session still
 works. Plan scheduled deletion of expired sessions and stale rate buckets
 before higher traffic.
+
+## Private R2 document verification
+
+Apply migration 006 before enabling uploads in staging. Keep public access
+disabled on the R2 bucket and permit PUT requests from the staging origin
+with Content-Type and If-None-Match in the bucket CORS settings. The app
+checks stored Content-Type and Content-Length against the database grant
+before accepting the document; a mismatch is rejected and deleted. A PUT
+grant prevents replacement of an existing object. Downloads use 60-second
+GET URLs after a deal-tenant check. Previously uploaded documents lack
+grants and need an explicit review before they can be downloaded here.
+
+The mock storage check verifies server behavior without an external bucket.
+Real R2 signature acceptance, browser CORS, and private-bucket access still
+need a staging drill. Metadata checks alone do not inspect the file bytes
+or scan them for malware.

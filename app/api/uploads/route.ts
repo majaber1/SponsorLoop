@@ -1,25 +1,147 @@
-import { limitRequest } from "@/lib/request-rate-limit";
-import { createHash, createHmac, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/session";
+import { z } from "zod";
+import { pool, query } from "@/lib/db";
 import { assertDealAccess } from "@/lib/operations";
-import { query } from "@/lib/db";
-const allowed = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]), keys = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"], sha = (v: string) => createHash("sha256").update(v).digest("hex"), hmac = (k: any, v: string, e?: any) => createHmac("sha256", k).update(v).digest(e), enc = (v: string) => encodeURIComponent(v).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-function sign(bucket: string, key: string) { const now = new Date(), stamp = now.toISOString().replace(/[:-]|\.\d{3}/g, "").slice(0, 15) + "Z", day = stamp.slice(0, 8), host = `${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, scope = `${day}/auto/s3/aws4_request`, p: Record<string, string> = { "X-Amz-Algorithm": "AWS4-HMAC-SHA256", "X-Amz-Credential": `${process.env.R2_ACCESS_KEY_ID}/${scope}`, "X-Amz-Date": stamp, "X-Amz-Expires": "600", "X-Amz-SignedHeaders": "host" }, q = Object.entries(p).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${enc(k)}=${enc(v)}`).join("&"), uri = `/${enc(bucket)}/${key.split("/").map(enc).join("/")}`, canon = ["PUT", uri, q, `host:${host}\n`, "host", "UNSIGNED-PAYLOAD"].join("\n"), str = ["AWS4-HMAC-SHA256", stamp, scope, sha(canon)].join("\n"), dk = hmac(`AWS4${process.env.R2_SECRET_ACCESS_KEY}`, day), rk = hmac(dk, "auto"), sk = hmac(rk, "s3"), sig = hmac(hmac(sk, "aws4_request"), str, "hex"); return `https://${host}${uri}?${q}&X-Amz-Signature=${sig}`; }
-export async function POST(req: Request) { const u = await getSession(); if (!u)
-    return NextResponse.json({ error: "Authentication required" }, { status: 401 }); if (await limitRequest("upload:user", u.id, 20))
-    return NextResponse.json({ error: "rate_limit_exceeded" }, { status: 429, headers: { "Retry-After": "60" } }); if (!keys.every(k => process.env[k]))
-    return NextResponse.json({ error: "object_storage_not_configured", required: keys }, { status: 503 }); const b = await req.json(), dealId = String(b.dealId || ""); if (!await assertDealAccess(dealId, u.organizationId, u.role === "admin"))
-    return NextResponse.json({ error: "Not authorized" }, { status: 404 }); if (b.action === "presign") {
-    const size = Number(b.sizeBytes), type = String(b.contentType || "");
-    if (!allowed.has(type) || !Number.isInteger(size) || size < 1 || size > 10485760)
-        return NextResponse.json({ error: "invalid_file", allowed: [...allowed], maxBytes: 10485760 }, { status: 400 });
-    const ext = type.includes("pdf") ? "pdf" : type.includes("word") ? "docx" : type.includes("png") ? "png" : type.includes("webp") ? "webp" : "jpg", category = String(b.category || "proposal").replace(/[^a-z0-9_-]/gi, "").slice(0, 40), key = `deals/${dealId}/${u.organizationId}/${category}/${randomUUID()}.${ext}`;
-    return NextResponse.json({ uploadUrl: sign(process.env.R2_BUCKET!, key), objectKey: key, expiresIn: 600, method: "PUT", headers: { "Content-Type": type } });
-} if (b.action === "complete") {
-    const key = String(b.objectKey || "");
-    if (!key.startsWith(`deals/${dealId}/${u.organizationId}/`))
-        return NextResponse.json({ error: "invalid_object_key" }, { status: 400 });
-    const r = await query<any>("INSERT INTO deal_documents(deal_id,organization_id,category,object_key,file_name,content_type,size_bytes) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(object_key) DO UPDATE SET status='uploaded' RETURNING *", [dealId, u.organizationId, b.category || "proposal", key, b.fileName, b.contentType, b.sizeBytes]);
-    return NextResponse.json({ data: r.rows[0] }, { status: 201 });
-} return NextResponse.json({ error: "Invalid action" }, { status: 400 }); }
+import { matchesObjectMetadata, r2Config, signObject } from "@/lib/r2-documents";
+import { limitRequest } from "@/lib/request-rate-limit";
+import { getSession } from "@/lib/session";
+
+const contentTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"] as const;
+const maxBytes = 10 * 1024 * 1024;
+const validitySeconds = 600;
+
+const uploadRequest = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("presign"),
+    dealId: z.uuid(),
+    category: z.enum(["proposal", "evidence", "logo"]),
+    fileName: z.string().trim().min(1).max(255).regex(/^[^\/\\\x00-\x1f]+$/),
+    contentType: z.enum(contentTypes),
+    sizeBytes: z.number().int().min(1).max(maxBytes),
+  }),
+  z.object({ action: z.literal("complete"), dealId: z.uuid(), objectKey: z.string().min(1).max(180) }),
+]);
+
+type Grant = {
+  category: string;
+  file_name: string;
+  content_type: string;
+  size_bytes: number;
+  expired: boolean;
+  rejected_at: Date | null;
+};
+
+function error(code: string, status: number) {
+  return NextResponse.json({ error: code }, { status });
+}
+
+export async function POST(request: Request) {
+  const user = await getSession();
+  if (!user) return error("authentication_required", 401);
+  const parsed = uploadRequest.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return error("invalid_upload_request", 400);
+
+  const input = parsed.data;
+  if (!pool) return error("object_storage_not_configured", 503);
+  const isAdmin = user.role === "admin";
+  if (!await assertDealAccess(input.dealId, user.organizationId, isAdmin)) return error("deal_not_found", 404);
+  const limited = await limitRequest("upload:user", user.id, 20);
+  if (limited) return limited;
+  const storage = r2Config();
+  if (!storage) return error("object_storage_not_configured", 503);
+
+  if (input.action === "presign") {
+    const key = `deals/${input.dealId}/${user.organizationId}/${input.category}/${randomUUID()}`;
+    const headers = { "content-type": input.contentType, "if-none-match": "*" };
+    await query(
+      `INSERT INTO deal_upload_grants
+        (object_key,deal_id,organization_id,user_id,category,file_name,content_type,size_bytes,expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now()+interval '10 minutes')`,
+      [key, input.dealId, user.organizationId, user.id, input.category, input.fileName, input.contentType, input.sizeBytes],
+    );
+    return NextResponse.json({
+      uploadUrl: signObject(storage, "PUT", key, validitySeconds, headers),
+      objectKey: key, method: "PUT", headers, expiresIn: validitySeconds,
+    });
+  }
+
+  const key = input.objectKey;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows: [grant] } = await client.query<Grant>(
+      `SELECT category,file_name,content_type,size_bytes,expires_at<=now() AS expired,rejected_at
+       FROM deal_upload_grants
+       WHERE object_key=$1 AND deal_id=$2 AND organization_id=$3 AND user_id=$4 FOR UPDATE`,
+      [key, input.dealId, user.organizationId, user.id],
+    );
+    if (!grant || grant.rejected_at) {
+      await client.query("ROLLBACK");
+      return error("upload_grant_not_found", 404);
+    }
+    const { rows: [existing] } = await client.query("SELECT id FROM deal_documents WHERE object_key=$1", [key]);
+    if (existing) {
+      await client.query("COMMIT");
+      return NextResponse.json({ data: existing });
+    }
+    if (grant.expired) {
+      await client.query("ROLLBACK");
+      return error("upload_grant_expired", 410);
+    }
+
+    const metadata = await fetch(signObject(storage, "HEAD", key, 30), { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5000) });
+    if (!metadata.ok) {
+      await client.query("ROLLBACK");
+      return error("uploaded_object_unavailable", metadata.status === 404 ? 409 : 502);
+    }
+    if (!matchesObjectMetadata(metadata.headers, grant)) {
+      const removed = await fetch(signObject(storage, "DELETE", key, 30), { method: "DELETE", signal: AbortSignal.timeout(5000) });
+      if (!removed.ok && removed.status !== 404) throw new Error("Could not remove rejected upload");
+      await client.query("UPDATE deal_upload_grants SET rejected_at=now() WHERE object_key=$1", [key]);
+      await client.query("COMMIT");
+      return error("object_metadata_mismatch", 422);
+    }
+
+    const { rows: [document] } = await client.query<{ id: string }>(
+      `INSERT INTO deal_documents (deal_id,organization_id,category,object_key,file_name,content_type,size_bytes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+      [input.dealId, user.organizationId, grant.category, key, grant.file_name, grant.content_type, grant.size_bytes],
+    );
+    await client.query(
+      `INSERT INTO audit_log (user_id,organization_id,action,entity_type,entity_id,after_state)
+       VALUES ($1,$2,'document_uploaded','deal_document',$3,$4::jsonb)`,
+      [user.id, user.organizationId, document.id, JSON.stringify({ dealId: input.dealId, category: grant.category, sizeBytes: grant.size_bytes })],
+    );
+    await client.query("COMMIT");
+    return NextResponse.json({ data: document }, { status: 201 });
+  } catch {
+    await client.query("ROLLBACK");
+    return error("upload_verification_unavailable", 502);
+  } finally {
+    client.release();
+  }
+}
+
+export async function GET(request: Request) {
+  const user = await getSession();
+  if (!user) return error("authentication_required", 401);
+  const id = z.uuid().safeParse(new URL(request.url).searchParams.get("documentId"));
+  if (!id.success) return error("invalid_document_id", 400);
+  if (!pool) return error("object_storage_not_configured", 503);
+
+  const { rows: [document] } = await query<{ object_key: string }>(
+    `SELECT doc.object_key FROM deal_documents doc
+     JOIN deals d ON d.id=doc.deal_id
+     JOIN deal_upload_grants g ON g.object_key=doc.object_key AND g.rejected_at IS NULL
+     WHERE doc.id=$1 AND doc.status='uploaded'
+       AND ($3::boolean OR d.buyer_org_id=$2 OR d.seller_org_id=$2)`,
+    [id.data, user.organizationId, user.role === "admin"],
+  );
+  if (!document) return error("document_not_found", 404);
+  const storage = r2Config();
+  if (!storage) return error("object_storage_not_configured", 503);
+  return NextResponse.redirect(signObject(storage, "GET", document.object_key, 60), {
+    headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
+  });
+}

@@ -50,3 +50,21 @@ jobs:
             sleep 1
           done
           node scripts/journey-smoke.mjs || { cat /tmp/sponsorloop-journey.log; exit 1; }
+
+      - name: Verify private upload rules against local storage fixtures
+        env:
+          DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/sponsorloop_qa
+          SESSION_SECRET: sponsorloop-isolated-ci-test-key-not-for-deployment
+          QA_URL: http://127.0.0.1:3230
+          R2_ACCOUNT_ID: sponsorloop-test.invalid
+          R2_ACCESS_KEY_ID: fixture
+          R2_SECRET_ACCESS_KEY: fixture
+          R2_BUCKET: fixture
+        run: |
+          node --experimental-strip-types tests/test-r2-documents.mjs
+          NODE_OPTIONS=--require=./tests/mock-r2.cjs npm start -- --hostname 127.0.0.1 --port 3230 > /tmp/sponsorloop-upload.log 2>&1 &
+          for i in {1..30}; do
+            if curl -fsS "${QA_URL}/api/health" > /dev/null; then break; fi
+            sleep 1
+          done
+          node tests/upload-r2-smoke.mjs || { cat /tmp/sponsorloop-upload.log; exit 1; }
