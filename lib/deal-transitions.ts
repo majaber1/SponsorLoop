@@ -20,3 +20,32 @@ export function canAdvanceDeal(from: DealStage, to: DealStage, side: Side) {
   const rule = transitions[from];
   return rule?.next === to && rule.side === side;
 }
+
+const pilotTransitions: Record<string, { next: DealStage; side: Side }[]> = {
+  offer: [
+    { next: "accepted", side: "seller" },
+    { next: "cancelled", side: "seller" },
+    { next: "cancelled", side: "buyer" },
+  ],
+  accepted: [
+    { next: "awaiting_stream", side: "seller" },
+    { next: "cancelled", side: "buyer" },
+  ],
+  awaiting_stream: [
+    { next: "awaiting_evidence_approval", side: "seller" },
+  ],
+  awaiting_evidence_approval: [
+    { next: "completed", side: "buyer" },
+    { next: "awaiting_stream", side: "buyer" },
+  ],
+};
+
+export function canAdvancePilotDeal(from: DealStage, to: DealStage, side: Side): boolean {
+  const rules = pilotTransitions[from];
+  if (!rules) return false;
+  return rules.some(r => r.next === to && r.side === side);
+}
+
+export const PILOT_STAGES: DealStage[] = [
+  "offer", "accepted", "awaiting_stream", "awaiting_evidence_approval", "completed"
+];

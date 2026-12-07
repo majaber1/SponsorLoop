@@ -457,3 +457,4 @@ export async function register(input: { email: string; password: string; name: s
     client.release();
   }
 }
+
