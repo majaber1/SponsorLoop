@@ -51,7 +51,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       `SELECT d.*, c.organization_id AS campaign_org_id
        FROM deals d
        LEFT JOIN campaigns c ON c.id = d.campaign_id
-       WHERE d.id = $1 AND d.deal_type = 'pilot' FOR UPDATE`,
+       WHERE d.id = $1 AND d.deal_type = 'pilot' FOR UPDATE OF d`,
       [dealId],
     );
     if (!deal) {
@@ -91,7 +91,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
       case "submit_evidence": {
         const d = parsed.data;
-        if (!canAdvancePilotDeal(deal.stage, "awaiting_evidence_approval", side === "admin" ? "seller" : side)) {
+        const effectiveSide = side === "admin" ? "seller" : side;
+        const directOk = canAdvancePilotDeal(deal.stage, "awaiting_evidence_approval", effectiveSide);
+        const viaStream = deal.stage === "accepted"
+          && canAdvancePilotDeal("accepted", "awaiting_stream", effectiveSide)
+          && canAdvancePilotDeal("awaiting_stream", "awaiting_evidence_approval", effectiveSide);
+        if (!directOk && !viaStream) {
           await client.query("ROLLBACK");
           return NextResponse.json({ error: "Cannot submit evidence from current state" }, { status: 409 });
         }
