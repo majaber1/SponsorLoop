@@ -106,6 +106,10 @@ if (health.database === "connected") {
     await request("/api/auth/sign-in", { body: wrongPassword, status: 401 });
   }
   await request("/api/auth/sign-in", { body: wrongPassword, status: 429 });
+
+  // Verify tenant isolation on reviews and offer-reply
+  await request(`/api/deals/${deal.id}/reviews`, { cookie: thirdParty, status: 404 });
+  await request(`/api/deals/${deal.id}/offer-reply`, { body: { decision: "accepted" }, cookie: thirdParty, status: 404 });
 }
 
 for (const [decision, status] of [
@@ -123,4 +127,4 @@ for (const [decision, status] of [
   assert((await request(`/en/deals/${extraDeal.id}`, { cookie: sponsor })).content.includes(status));
 }
 
-console.log(`PASS: bilingual pages, campaign dates, matching budget, duplicate submission, messages and all offer decisions (${health.database})`);
+console.log(`PASS: bilingual pages, campaign dates, matching budget, duplicate submission, messages, tenant isolation and all offer decisions (${health.database})`);

@@ -3,6 +3,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { register } from "@/lib/repository";
 import { setSession } from "@/lib/session";
+import { query } from "@/lib/db";
+import { writeAuditLog } from "@/lib/audit";
+
+const PILOT_CAPS: Record<string, number> = {
+  advertiser: 10,
+  owner: 60,
+  agency: 10,
+};
 
 const schema = z.object({
   email: z.string().email(),
@@ -21,9 +29,25 @@ export async function POST(request: Request) {
     if (accountLimit) return accountLimit;
   }
   if (!parsed.success) return NextResponse.json({ error: "Invalid registration payload", details: parsed.error.flatten() }, { status: 400 });
+
+  const cap = PILOT_CAPS[parsed.data.role];
+  if (cap != null) {
+    const { rows } = await query<{ count: string }>(
+      "SELECT COUNT(DISTINCT m.organization_id)::text AS count FROM memberships m WHERE m.role = $1",
+      [parsed.data.role],
+    );
+    if (Number(rows[0]?.count ?? 0) >= cap) {
+      return NextResponse.json(
+        { error: `Closed pilot: ${parsed.data.role} enrollment is full (${cap} organizations)` },
+        { status: 403 },
+      );
+    }
+  }
+
   try {
     const user = await register(parsed.data);
     await setSession(user);
+    await writeAuditLog(user, "user_registered", "user", user.id, null, { role: parsed.data.role });
     return NextResponse.json({ user }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Registration failed";

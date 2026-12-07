@@ -4,6 +4,7 @@ import { addReview, listReviews } from "@/lib/repository";
 import { getSession } from "@/lib/session";
 import { writeAuditLog } from "@/lib/audit";
 import { limitRequest } from "@/lib/request-rate-limit";
+import { assertDealAccess } from "@/lib/operations";
 
 const reviewSchema = z.object({
   rating: z.number().int().min(1).max(5),
@@ -14,6 +15,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const user = await getSession();
   if (!user) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  const d = await assertDealAccess(id, user.organizationId, user.role === "admin");
+  if (!d) return NextResponse.json({ error: "Not authorized" }, { status: 404 });
   const items = await listReviews(id, user.organizationId, user.role === "admin");
   return NextResponse.json({ data: items });
 }
