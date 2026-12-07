@@ -4,6 +4,7 @@ import { getSession } from "@/lib/session";
 import { databaseEnabled, query, pool } from "@/lib/db";
 import { limitRequest } from "@/lib/request-rate-limit";
 import { writeAuditLog } from "@/lib/audit";
+import { checkCampaignReleasable } from "@/lib/scouting";
 import { randomBytes } from "node:crypto";
 
 const sendOfferSchema = z.object({
@@ -68,6 +69,16 @@ async function handleSendOffer(campaignId: string, user: any, body: any) {
     if (Number(activeDeals.rows[0].count) >= campaign.max_slots) {
       await client.query("ROLLBACK");
       return NextResponse.json({ error: "All campaign slots are filled" }, { status: 409 });
+    }
+
+    const eligibility = await checkCampaignReleasable(campaignId);
+    if (!eligibility.releasable) {
+      await client.query("ROLLBACK");
+      const reasons = eligibility.blocking.map(c => `${c.checkType}: ${c.status}`);
+      return NextResponse.json({
+        error: "Campaign has unresolved eligibility checks",
+        blocking: reasons,
+      }, { status: 403 });
     }
 
     const existingDeal = await client.query(

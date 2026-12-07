@@ -586,31 +586,32 @@ export async function isDoNotContact(leadId: string): Promise<boolean> {
 
 export const REGULATORY_SOURCES_REVIEWED = {
   mawthooq: {
-    description: "Saudi electronic advertising licence (Mawthooq) administered by Ministry of Commerce",
+    description: "Saudi Electronic Advertising Certification (موثوق) — licence for electronic advertising activity, administered by the Ministry of Commerce under the Electronic Advertising Regulation (نظام الإعلان الإلكتروني)",
+    officialUrl: "https://mc.gov.sa",
+    registryUrl: "https://elan.mc.gov.sa",
+    status: "unresolved" as const,
+    reviewDate: "2026-12-07",
+    note: "Mawthooq certification is required for any person or entity engaged in electronic advertising in Saudi Arabia. The registry is at elan.mc.gov.sa. Official source not reachable from this build environment — routed to manual review. Operator must verify applicability per creator, publishing account, and advertising activity before campaign activation. Individual verification is manual.",
+  },
+  paidPromotionDisclosure: {
+    description: "Paid promotion disclosure requirement under the Electronic Advertising Regulation (نظام الإعلان الإلكتروني) — Ministry of Commerce, not the Capital Markets Authority",
     officialUrl: "https://mc.gov.sa",
     status: "unresolved" as const,
     reviewDate: "2026-12-07",
-    note: "Official source unreachable from build environment. Routed to manual review. Operator must verify applicability per creator, publishing account, and advertising activity before campaign activation.",
+    note: "Paid advertising content (including influencer/creator sponsorships) must carry clear disclosure per the Ministry of Commerce Electronic Advertising Regulation. This is NOT under the CMA, which regulates securities and financial markets. Disclosure requirements apply to livestream sponsorships, product placements, and paid endorsements. Individual verification is manual.",
   },
   commercialRegistration: {
-    description: "Saudi Commercial Registration (السجل التجاري) verification",
+    description: "Saudi Commercial Registration (السجل التجاري) verification via Ministry of Commerce",
     officialUrl: "https://mc.gov.sa",
     status: "unresolved" as const,
     reviewDate: "2026-12-07",
-    note: "Official lookup API status unverified. Manual verification required for sponsor businesses.",
+    note: "Official lookup API status unverified. Manual verification required for sponsor businesses. Individual verification is manual.",
   },
   pdpl: {
     description: "Saudi Personal Data Protection Law (PDPL) administered by SDAIA",
     officialUrl: "https://sdaia.gov.sa",
     status: "unresolved" as const,
     reviewDate: "2026-12-07",
-    note: "Official source unreachable. Contact data handling requires lawful basis. Outreach requires opt-in or legitimate interest assessment. Manual review required.",
-  },
-  cmaDisclosure: {
-    description: "Capital Markets Authority / advertising disclosure requirements",
-    officialUrl: "https://cma.org.sa",
-    status: "unresolved" as const,
-    reviewDate: "2026-12-07",
-    note: "Platform disclosure requirements for gaming/livestream sponsorship unverified. Routing to manual review per campaign.",
+    note: "Contact data handling requires lawful basis. Outreach requires opt-in or legitimate interest assessment. Official source not reachable from build environment. Manual review required. Individual verification is manual.",
   },
 };
