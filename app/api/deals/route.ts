@@ -1,3 +1,4 @@
+import { limitRequest } from "@/lib/request-rate-limit";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createDeal, listDeals, getCampaignBudget, getOpportunity } from "@/lib/repository";
@@ -14,7 +15,11 @@ export async function POST(request: Request) {
   const user = await getSession();
   if (databaseEnabled && !user) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   if (databaseEnabled && user && !["advertiser","agency","admin"].includes(user.role)) return NextResponse.json({ error: "Buyer role required" }, { status: 403 });
-  const parsed = schema.safeParse(await request.json());
+  if (user) {
+    const limited = await limitRequest("offer:user", user.id, 24);
+    if (limited) return limited;
+  }
+  const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid deal" }, { status: 400 });
   const opportunity = await getOpportunity(parsed.data.opportunityId);
   if (!opportunity) return NextResponse.json({ error: "Opportunity not found" }, { status: 404 });

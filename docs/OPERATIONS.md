@@ -29,7 +29,18 @@ most 24 hours. Provider backup policy and alert delivery remain unverified.
 
 Verified-recipient email templates and rate limits, object size/type integrity
 and private download verification, complete audit coverage, broader mutation
-rate limits and tenant checks, session revocation beyond cookie clearing,
+rate-limit coverage and tenant checks,
 and the restore and monitoring drills remain open. Deal email is disabled while
 verified delivery is unavailable. Existing offer and offer-reply concurrency
 controls remain in place.
+
+## Staging cutover for database-backed sessions
+
+Migration 005 adds revocable sessions and persistent request-rate buckets.
+Apply it to the isolated staging database before deploying that revision.
+Verify the preview is assigned staging credentials and the production project
+still uses its production database before testing writes. Existing sign-in
+cookies from before this migration require a new sign-in. Confirm logout
+revokes that specific session and that the same account's other session still
+works. Plan scheduled deletion of expired sessions and stale rate buckets
+before higher traffic.

@@ -97,6 +97,15 @@ if (health.database === "connected") {
   });
   assert(renewed.cookie);
   assert.match((await request(`/en/deals/${deal.id}`, { cookie: renewed.cookie })).content, /The opportunity owner requested changes/);
+  await request("/api/auth/sign-out", { method: "POST", cookie: renewed.cookie });
+  await request("/api/deals", { cookie: renewed.cookie, status: 401 });
+  assert((await request("/api/deals", { cookie: sponsor })).content.data.some(item => item.id === deal.id));
+
+  const wrongPassword = { email: `rate-test-${testRun}@example.test`, password: "InvalidTestOnly!" };
+  for (let attempt = 0; attempt < 12; attempt++) {
+    await request("/api/auth/sign-in", { body: wrongPassword, status: 401 });
+  }
+  await request("/api/auth/sign-in", { body: wrongPassword, status: 429 });
 }
 
 for (const [decision, status] of [
