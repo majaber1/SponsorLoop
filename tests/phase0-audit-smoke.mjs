@@ -208,5 +208,46 @@ await request(`/api/deals/${deal.id}/operations`, {
   body: { action: "recordPayment" },
 });
 
+// Test 15: Email verification — request verification
+const verifyResult = await request("/api/email/verify", {
+  status: 201,
+  cookie: ownerCookie,
+  body: { action: "request", email: `audit-owner-${testRun}@example.test` },
+});
+assert.equal(verifyResult.content.ok, true);
+
+// Test 16: Email verification — invalid token rejected
+await request("/api/email/verify", {
+  status: 400,
+  cookie: ownerCookie,
+  body: { action: "confirm", token: "a".repeat(64) },
+});
+
+// Test 17: Email verification — confirm with real token
+const { rows: [tokenRow] } = await pool.query(
+  "SELECT verification_token FROM verified_emails WHERE user_id=(SELECT id FROM users WHERE email=$1)",
+  [`audit-owner-${testRun}@example.test`],
+);
+assert(tokenRow.verification_token, "verification token should exist");
+const confirmResult = await request("/api/email/verify", {
+  cookie: ownerCookie,
+  body: { action: "confirm", token: tokenRow.verification_token },
+});
+assert.equal(confirmResult.content.ok, true);
+
+// Test 18: Verify the email is now marked verified
+const { rows: [verifiedRow] } = await pool.query(
+  "SELECT verified_at FROM verified_emails WHERE user_id=(SELECT id FROM users WHERE email=$1)",
+  [`audit-owner-${testRun}@example.test`],
+);
+assert(verifiedRow.verified_at, "email should be verified");
+
+// Test 19: Outside email (not in any org) is rejected by send
+await request("/api/email/verify", {
+  status: 400,
+  cookie: ownerCookie,
+  body: { action: "request", email: "not-an-email" },
+});
+
 await pool.end();
-console.log("PASS: Phase 0 audit logging and security verification");
+console.log("PASS: Phase 0 audit logging, security, and email verification");

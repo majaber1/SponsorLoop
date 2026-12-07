@@ -354,7 +354,32 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   if (b.action === "notify") {
-    return NextResponse.json({ error: "verified_email_delivery_unavailable" }, { status: 503 });
+    const { emailConfigured: isEmailConfigured } = await import("@/lib/email");
+    if (!isEmailConfigured()) {
+      return NextResponse.json({ error: "verified_email_delivery_unavailable" }, { status: 503 });
+    }
+    const { sendDealEmail } = await import("@/lib/email");
+    const buyerOrg = d.buyer_org_id;
+    const sellerOrg = d.seller_org_id;
+    const targetOrgId = u.organizationId === buyerOrg ? sellerOrg : buyerOrg;
+    const { rows: recipients } = await query<{ id: string; email: string; name: string }>(
+      `SELECT u.id, u.email, u.name FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.organization_id = $1`,
+      [targetOrgId],
+    );
+    const results = [];
+    for (const r of recipients) {
+      const result = await sendDealEmail({
+        actor: u,
+        dealId: id,
+        toEmail: r.email,
+        toUserId: r.id,
+        templateKey: "deal_notification",
+        vars: { name: r.name, dealTitle: d.title || id },
+      });
+      results.push({ email: r.email, ...result });
+    }
+    await writeAuditLog(u, "deal_notification_sent", "deal", id, null, { recipientCount: recipients.length });
+    return NextResponse.json({ data: { recipients: results.length, results } });
   }
 
   if (b.action === "openDispute") {
