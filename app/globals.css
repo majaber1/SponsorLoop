@@ -483,24 +483,83 @@ body:lang(ar) { font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; }
 }
 
 /* Override topbar for homepage dark theme */
-.sl-home ~ .topbar, .app-shell:has(.sl-home) .topbar {
+.sl-home ~ .topbar, .app-shell:has(:is(.sl-home, .showcase-page)) .topbar {
   background: rgba(16, 20, 27, .92);
   backdrop-filter: blur(18px);
   border-bottom-color: var(--sl-border, #2A303C);
 }
-.app-shell:has(.sl-home) .topbar .brand strong,
-.app-shell:has(.sl-home) .topbar .main-nav a,
-.app-shell:has(.sl-home) .topbar .icon-button,
-.app-shell:has(.sl-home) .topbar .button-ghost { color: #E8E6E1; }
-.app-shell:has(.sl-home) .topbar .brand small { color: #8B9099; }
-.app-shell:has(.sl-home) .topbar .main-nav a:hover { background: rgba(199, 249, 90, .08); color: #C7F95A; }
-.app-shell:has(.sl-home) .topbar .icon-button { border-color: #2A303C; background: rgba(255,255,255,.05); }
-.app-shell:has(.sl-home) .topbar .brand-mark { background: linear-gradient(145deg, #C7F95A, #a8d94a); color: #10141B; }
-.app-shell:has(.sl-home) .main-nav .nav-app { display: none; }
+.app-shell:has(:is(.sl-home, .showcase-page)) .topbar .brand strong,
+.app-shell:has(:is(.sl-home, .showcase-page)) .topbar .main-nav a,
+.app-shell:has(:is(.sl-home, .showcase-page)) .topbar .icon-button,
+.app-shell:has(:is(.sl-home, .showcase-page)) .topbar .button-ghost { color: #E8E6E1; }
+.app-shell:has(:is(.sl-home, .showcase-page)) .topbar .brand small { color: #8B9099; }
+.app-shell:has(:is(.sl-home, .showcase-page)) .topbar .main-nav a:hover { background: rgba(199, 249, 90, .08); color: #C7F95A; }
+.app-shell:has(:is(.sl-home, .showcase-page)) .topbar .icon-button { border-color: #2A303C; background: rgba(255,255,255,.05); }
+.app-shell:has(:is(.sl-home, .showcase-page)) .topbar .brand-mark { background: linear-gradient(145deg, #C7F95A, #a8d94a); color: #10141B; }
+.app-shell:has(:is(.sl-home, .showcase-page)) .main-nav .nav-app { display: none; }
 
 /* Override footer for homepage dark theme */
-.app-shell:has(.sl-home) .footer { background: #0C0F15; border-top-color: #2A303C; color: #8B9099; }
-.app-shell:has(.sl-home) .footer .brand strong { color: #E8E6E1; }
-.app-shell:has(.sl-home) .footer a, .app-shell:has(.sl-home) .footer span { color: #8B9099; }
-.app-shell:has(.sl-home) .footer a:hover { color: #C7F95A; }
-.app-shell:has(.sl-home) .footer-bottom { border-top-color: #2A303C; color: #5A6170; }
+.app-shell:has(:is(.sl-home, .showcase-page)) .footer { background: #0C0F15; border-top-color: #2A303C; color: #8B9099; }
+.app-shell:has(:is(.sl-home, .showcase-page)) .footer .brand strong { color: #E8E6E1; }
+.app-shell:has(:is(.sl-home, .showcase-page)) .footer a, .app-shell:has(:is(.sl-home, .showcase-page)) .footer span { color: #8B9099; }
+.app-shell:has(:is(.sl-home, .showcase-page)) .footer a:hover { color: #C7F95A; }
+.app-shell:has(:is(.sl-home, .showcase-page)) .footer-bottom { border-top-color: #2A303C; color: #5A6170; }
+
+
+/* Carry the public homepage theme through the showcase. */
+.app-shell:has(.showcase-page) {
+  background: #10141B;
+  color: #E8E6E1;
+}
+
+.showcase-page {
+  --ink: #E8E6E1;
+  --ink-2: #D0D3DA;
+  --muted: #AEB4C0;
+  --line: #343C49;
+  --panel: #191F29;
+  --green: #C7F95A;
+  --green-3: #293522;
+  padding-bottom: 32px;
+}
+
+.showcase-page .showcase-hero {
+  padding-block: clamp(40px, 7vw, 80px) 36px;
+}
+
+.showcase-page .showcase-hero-badge,
+.showcase-page .showcase-badge {
+  background: var(--green-3);
+  color: var(--green);
+}
+
+.showcase-page .showcase-tabs,
+.showcase-page .showcase-stats {
+  flex-wrap: wrap;
+}
+
+.showcase-page .showcase-tab.active {
+  color: #10141B;
+}
+
+.showcase-page .showcase-card {
+  color: var(--ink);
+}
+
+.showcase-page .showcase-card:hover {
+  box-shadow: 0 6px 24px rgb(0 0 0 / 28%);
+}
+
+.showcase-page :is(.showcase-card, .showcase-tab, .showcase-modal-close, .match-expand):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+
+.showcase-page .showcase-modal {
+  border: 1px solid var(--line);
+}
+
+.showcase-page .showcase-modal-close {
+  right: auto;
+  inset-inline-end: 12px;
+}
