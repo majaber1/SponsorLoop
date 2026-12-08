@@ -39,8 +39,8 @@ export async function POST(req: NextRequest) {
           agreementId: body.agreementId,
           deliverableId: body.deliverableId,
           submittedBy: session.id,
-          assetType: body.contentType ?? body.assetType ?? "other",
-          assetUrl: body.fileUrl ?? body.assetUrl,
+          contentType: body.contentType ?? body.assetType ?? "other",
+          fileUrl: body.fileUrl ?? body.assetUrl,
           title: body.title,
           description: body.description,
         });
@@ -56,10 +56,10 @@ export async function POST(req: NextRequest) {
       case "upload_guideline": {
         const guideline = await creative.uploadBrandGuideline({
           organizationId: session.organizationId,
-          guidelineType: body.guidelineType ?? "other",
-          title: body.name ?? body.title,
-          documentUrl: body.fileUrl ?? body.documentUrl,
-          notes: body.description ?? body.notes,
+          guidelineType: body.guidelineType ?? "requirement",
+          name: body.name ?? body.title,
+          description: body.description ?? body.notes,
+          fileUrl: body.fileUrl ?? body.documentUrl,
         });
         return NextResponse.json({ ok: true, guideline });
       }

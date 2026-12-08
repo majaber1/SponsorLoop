@@ -5,13 +5,13 @@ export type CreativeSubmission = {
   agreementId: string;
   deliverableId: string | null;
   submittedBy: string;
-  assetType: "image" | "video" | "audio" | "script" | "social_post" | "banner" | "design" | "other";
-  assetUrl: string;
+  contentType: "image" | "video" | "audio" | "script" | "post" | "banner" | "design" | "document" | "other";
+  fileUrl: string;
   title: string;
   description: string | null;
   version: number;
-  status: "submitted" | "in_review" | "approved" | "rejected" | "revision_requested";
-  reviewedBy: string | null;
+  status: "draft" | "submitted" | "under_review" | "approved" | "revision_requested" | "rejected";
+  reviewerId: string | null;
   reviewedAt: string | null;
   reviewComments: string | null;
   createdAt: string;
@@ -20,10 +20,11 @@ export type CreativeSubmission = {
 export type BrandGuideline = {
   id: string;
   organizationId: string;
-  title: string;
-  documentUrl: string;
-  guidelineType: "logo" | "brand_book" | "messaging" | "prohibited" | "approved_assets" | "other";
-  notes: string | null;
+  name: string;
+  description: string | null;
+  fileUrl: string | null;
+  guidelineType: "logo" | "color" | "typography" | "messaging" | "prohibited" | "link" | "asset" | "requirement";
+  active: boolean;
   createdAt: string;
 };
 
@@ -33,13 +34,13 @@ function rowToSubmission(r: Record<string, unknown>): CreativeSubmission {
     agreementId: r.agreement_id as string,
     deliverableId: r.deliverable_id as string | null,
     submittedBy: r.submitted_by as string,
-    assetType: r.asset_type as CreativeSubmission["assetType"],
-    assetUrl: r.asset_url as string,
+    contentType: r.content_type as CreativeSubmission["contentType"],
+    fileUrl: r.file_url as string,
     title: r.title as string,
     description: r.description as string | null,
-    version: Number(r.version),
+    version: Number(r.version_number),
     status: r.status as CreativeSubmission["status"],
-    reviewedBy: r.reviewed_by as string | null,
+    reviewerId: r.reviewer_id as string | null,
     reviewedAt: r.reviewed_at ? String(r.reviewed_at) : null,
     reviewComments: r.review_comments as string | null,
     createdAt: String(r.created_at),
@@ -50,10 +51,11 @@ function rowToGuideline(r: Record<string, unknown>): BrandGuideline {
   return {
     id: r.id as string,
     organizationId: r.organization_id as string,
-    title: r.title as string,
-    documentUrl: r.document_url as string,
+    name: r.name as string,
+    description: r.description as string | null,
+    fileUrl: r.file_url as string | null,
     guidelineType: r.guideline_type as BrandGuideline["guidelineType"],
-    notes: r.notes as string | null,
+    active: r.active as boolean,
     createdAt: String(r.created_at),
   };
 }
@@ -62,13 +64,13 @@ export async function submitCreative(params: {
   agreementId: string;
   deliverableId?: string;
   submittedBy: string;
-  assetType: CreativeSubmission["assetType"];
-  assetUrl: string;
+  contentType: CreativeSubmission["contentType"];
+  fileUrl: string;
   title: string;
   description?: string;
 }): Promise<CreativeSubmission> {
   const { rows: existing } = await query<{ max_version: string }>(
-    `SELECT COALESCE(MAX(version), 0)::text AS max_version
+    `SELECT COALESCE(MAX(version_number), 0)::text AS max_version
      FROM creative_submissions
      WHERE agreement_id = $1 AND deliverable_id IS NOT DISTINCT FROM $2`,
     [params.agreementId, params.deliverableId ?? null],
@@ -77,12 +79,12 @@ export async function submitCreative(params: {
 
   const { rows } = await query<Record<string, unknown>>(
     `INSERT INTO creative_submissions
-     (agreement_id, deliverable_id, submitted_by, asset_type, asset_url, title, description, version)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     (agreement_id, deliverable_id, submitted_by, content_type, file_url, title, description, version_number, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'submitted')
      RETURNING *`,
     [
       params.agreementId, params.deliverableId ?? null, params.submittedBy,
-      params.assetType, params.assetUrl, params.title, params.description ?? null, nextVersion,
+      params.contentType, params.fileUrl, params.title, params.description ?? null, nextVersion,
     ],
   );
   return rowToSubmission(rows[0]);
@@ -96,7 +98,7 @@ export async function reviewCreative(
 ): Promise<CreativeSubmission> {
   const { rows } = await query<Record<string, unknown>>(
     `UPDATE creative_submissions
-     SET status = $2, reviewed_by = $3, reviewed_at = now(), review_comments = $4
+     SET status = $2, reviewer_id = $3, reviewed_at = now(), review_comments = $4, updated_at = now()
      WHERE id = $1 RETURNING *`,
     [submissionId, status, reviewerId, comments ?? null],
   );
@@ -121,16 +123,16 @@ export async function listSubmissions(agreementId: string): Promise<CreativeSubm
 
 export async function uploadBrandGuideline(params: {
   organizationId: string;
-  title: string;
-  documentUrl: string;
+  name: string;
   guidelineType: BrandGuideline["guidelineType"];
-  notes?: string;
+  description?: string;
+  fileUrl?: string;
 }): Promise<BrandGuideline> {
   const { rows } = await query<Record<string, unknown>>(
-    `INSERT INTO brand_guidelines (organization_id, title, document_url, guideline_type, notes)
+    `INSERT INTO brand_guidelines (organization_id, name, guideline_type, description, file_url)
      VALUES ($1, $2, $3, $4, $5)
      RETURNING *`,
-    [params.organizationId, params.title, params.documentUrl, params.guidelineType, params.notes ?? null],
+    [params.organizationId, params.name, params.guidelineType, params.description ?? null, params.fileUrl ?? null],
   );
   return rowToGuideline(rows[0]);
 }
@@ -147,7 +149,7 @@ export async function getLatestApprovedVersion(deliverableId: string): Promise<C
   const { rows } = await query<Record<string, unknown>>(
     `SELECT * FROM creative_submissions
      WHERE deliverable_id = $1 AND status = 'approved'
-     ORDER BY version DESC LIMIT 1`,
+     ORDER BY version_number DESC LIMIT 1`,
     [deliverableId],
   );
   return rows[0] ? rowToSubmission(rows[0]) : null;

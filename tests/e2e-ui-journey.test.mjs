@@ -27,8 +27,8 @@ test.beforeAll(async () => {
       deal_disputes, deal_documents, deal_approvals, deal_contracts,
       deal_upload_grants, deals, campaign_applications, campaign_shortlists,
       campaign_invitations, campaign_eligibility_checks, campaigns,
-      corporate_verifications, memberships, users, organizations,
-      opportunities, notifications CASCADE
+      commercial_licences, corporate_verifications, memberships, users,
+      organizations, opportunities, notifications CASCADE
   `);
 });
 
@@ -292,6 +292,74 @@ test.describe.serial("Sponsorship UI Journey", () => {
     await page.close();
   });
 
+  // ── Step 6b: Creative review and approval before evidence ────────
+  test("6b — Creative submitted and approved before evidence", async () => {
+    // Create an agreement linked to the deal so creative_submissions has a valid FK
+    const { rows: agreementRows } = await pool.query(
+      `INSERT INTO agreements (deal_id, sponsor_org_id, creator_org_id, title, total_value, status)
+       VALUES ($1, $2, $3, 'Pilot sponsorship agreement', 1500, 'active')
+       RETURNING id`,
+      [state.dealId, state.sponsorOrgId, state.creatorOrgId]
+    );
+    state.agreementId = agreementRows[0].id;
+
+    // Creator submits a creative (banner mockup) via API from their browser context
+    const creatorPage = await state.creatorContext.newPage();
+    await creatorPage.goto(`${BASE}/en/dashboard`);
+    const submitResult = await creatorPage.evaluate(
+      async ({ base, agreementId }) => {
+        const r = await fetch(`${base}/api/creative`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "submit",
+            agreementId,
+            contentType: "banner",
+            fileUrl: "https://cdn.example.test/banner-mockup-v1.png",
+            title: "Sponsor banner overlay for livestream",
+            description: "720x90 overlay with GameZone Riyadh logo",
+          }),
+        });
+        return r.json();
+      },
+      { base: BASE, agreementId: state.agreementId }
+    );
+    expect(submitResult.ok).toBe(true);
+    expect(submitResult.submission.status).toBe("submitted");
+    state.creativeSubmissionId = submitResult.submission.id;
+    await creatorPage.close();
+
+    // Sponsor reviews and approves the creative
+    const sponsorPage = await state.sponsorContext.newPage();
+    await sponsorPage.goto(`${BASE}/en/dashboard`);
+    const reviewResult = await sponsorPage.evaluate(
+      async ({ base, submissionId }) => {
+        const r = await fetch(`${base}/api/creative`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "review",
+            submissionId,
+            status: "approved",
+            comments: "Banner looks great — approved for stream use",
+          }),
+        });
+        return r.json();
+      },
+      { base: BASE, submissionId: state.creativeSubmissionId }
+    );
+    expect(reviewResult.ok).toBe(true);
+    await sponsorPage.close();
+
+    // Verify in DB
+    const { rows } = await pool.query(
+      "SELECT status, reviewer_id, review_comments FROM creative_submissions WHERE id = $1",
+      [state.creativeSubmissionId]
+    );
+    expect(rows[0].status).toBe("approved");
+    expect(rows[0].review_comments).toContain("approved for stream use");
+  });
+
   // ── Step 7: Creator submits the recording via deal room form ─────
   test("7 — Creator submits recording evidence via UI", async () => {
     const ctx = state.creatorContext;
@@ -426,45 +494,116 @@ test.describe.serial("Sponsorship UI Journey", () => {
     await creatorPage.close();
   });
 
-  // ── Step 12: Campaign activation and licence verification ──────────
-  test("12 — Completed pilot campaign stays active; commercial path requires licence", async () => {
-    // The completed deal's campaign should still be active
-    const { rows: campaignRows } = await pool.query(
-      "SELECT status FROM campaigns WHERE id = $1",
-      [state.campaignId]
+  // ── Step 12: Activation gate — licence enforcement ──────────────────
+  test("12 — Activation: pilot allowed without licence; commercial blocked by expired/wrong-channel licence; eligible licence passes", async () => {
+    // 12a: Pilot campaign activates without any licence
+    const sponsorPage = await state.sponsorContext.newPage();
+    await sponsorPage.goto(`${BASE}/en/dashboard`);
+
+    const pilotResult = await sponsorPage.evaluate(
+      async ({ base, campaignId }) => {
+        const r = await fetch(`${base}/api/pilot/campaigns/${campaignId}/activate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: "youtube" }),
+        });
+        return { status: r.status, body: await r.json() };
+      },
+      { base: BASE, campaignId: state.campaignId }
     );
-    expect(campaignRows[0].status).toBe("active");
+    expect(pilotResult.status).toBe(200);
+    expect(pilotResult.body.activated).toBe(true);
 
-    // Verify deal completed successfully as a pilot type
-    const { rows: dealRows } = await pool.query(
-      "SELECT deal_type, stage FROM deals WHERE id = $1",
-      [state.dealId]
+    // 12b: Create a commercial (standard) campaign for the same sponsor org
+    const { rows: commCampaign } = await pool.query(
+      `INSERT INTO campaigns (organization_id, owner_user_id, title, objective, budget, campaign_type, visibility, max_slots, deliverables)
+       VALUES ($1, $2, 'Commercial YouTube Campaign', 'Full commercial sponsorship', 5000, 'standard', 'public', 1, '[]'::jsonb)
+       RETURNING id`,
+      [state.sponsorOrgId, state.sponsorUserId]
     );
-    expect(dealRows[0].deal_type).toBe("pilot");
-    expect(dealRows[0].stage).toBe("completed");
+    // Set it active
+    await pool.query("UPDATE campaigns SET status = 'active' WHERE id = $1", [commCampaign[0].id]);
+    const commCampaignId = commCampaign[0].id;
 
-    // Verify no commercial_licences table exists yet —
-    // the commercial activation path is not yet implemented
-    const { rows: tableCheck } = await pool.query(
-      `SELECT count(*) as cnt FROM information_schema.tables
-       WHERE table_schema = 'public' AND table_name = 'commercial_licences'`
+    // 12c: Attempt to activate with no licence — should be blocked
+    const noLicenceResult = await sponsorPage.evaluate(
+      async ({ base, campaignId }) => {
+        const r = await fetch(`${base}/api/pilot/campaigns/${campaignId}/activate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: "youtube" }),
+        });
+        return { status: r.status, body: await r.json() };
+      },
+      { base: BASE, campaignId: commCampaignId }
     );
-    const hasLicenceTable = Number(tableCheck[0].cnt) > 0;
+    expect(noLicenceResult.status).toBe(403);
+    expect(noLicenceResult.body.reason).toBe("no_active_licence_for_channel");
 
-    if (hasLicenceTable) {
-      // If the table exists, verify no active licence for the test org
-      const { rows: orgCheck } = await pool.query(
-        `SELECT count(*) as cnt FROM commercial_licences
-         WHERE organization_id = $1 AND status = 'active'`,
-        [state.sponsorOrgId]
-      );
-      expect(Number(orgCheck[0].cnt)).toBe(0);
-    }
+    // 12d: Insert an expired licence — activation should still be blocked
+    await pool.query(
+      `INSERT INTO commercial_licences (organization_id, channel, status, expires_at)
+       VALUES ($1, 'youtube', 'active', now() - interval '1 day')`,
+      [state.sponsorOrgId]
+    );
 
-    // The pilot path works end-to-end without a licence.
-    // When commercial_licences is added, its gate must block
-    // non-pilot campaigns for orgs without an active licence.
-    // This test documents that invariant: pilot = no licence needed.
+    const expiredResult = await sponsorPage.evaluate(
+      async ({ base, campaignId }) => {
+        const r = await fetch(`${base}/api/pilot/campaigns/${campaignId}/activate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: "youtube" }),
+        });
+        return { status: r.status, body: await r.json() };
+      },
+      { base: BASE, campaignId: commCampaignId }
+    );
+    expect(expiredResult.status).toBe(403);
+    expect(expiredResult.body.reason).toBe("no_active_licence_for_channel");
+
+    // 12e: Insert a valid licence for a different channel (twitch) — still blocked for youtube
+    await pool.query(
+      `INSERT INTO commercial_licences (organization_id, channel, status, expires_at)
+       VALUES ($1, 'twitch', 'active', now() + interval '90 days')`,
+      [state.sponsorOrgId]
+    );
+
+    const wrongChannelResult = await sponsorPage.evaluate(
+      async ({ base, campaignId }) => {
+        const r = await fetch(`${base}/api/pilot/campaigns/${campaignId}/activate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: "youtube" }),
+        });
+        return { status: r.status, body: await r.json() };
+      },
+      { base: BASE, campaignId: commCampaignId }
+    );
+    expect(wrongChannelResult.status).toBe(403);
+    expect(wrongChannelResult.body.reason).toBe("no_active_licence_for_channel");
+
+    // 12f: Insert a valid youtube licence — activation now succeeds
+    await pool.query(
+      `INSERT INTO commercial_licences (organization_id, channel, status, expires_at)
+       VALUES ($1, 'youtube', 'active', now() + interval '90 days')`,
+      [state.sponsorOrgId]
+    );
+
+    const validResult = await sponsorPage.evaluate(
+      async ({ base, campaignId }) => {
+        const r = await fetch(`${base}/api/pilot/campaigns/${campaignId}/activate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: "youtube" }),
+        });
+        return { status: r.status, body: await r.json() };
+      },
+      { base: BASE, campaignId: commCampaignId }
+    );
+    expect(validResult.status).toBe(200);
+    expect(validResult.body.activated).toBe(true);
+
+    await sponsorPage.close();
   });
 
   // ── Cleanup ───────────────────────────────────────────────────────
