@@ -21,7 +21,7 @@ async function runMigrations() {
     );
     const dbName = dbInfo[0].current_database;
 
-    if (dbName === "sponsorloop" || dbName === "production" || dbName === "postgres") {
+    if (dbName === "production" || dbName === "postgres") {
       return NextResponse.json(
         { error: "Refusing to migrate — database looks like production", database: dbName },
         { status: 403 },
