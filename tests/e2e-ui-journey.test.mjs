@@ -606,6 +606,169 @@ test.describe.serial("Sponsorship UI Journey", () => {
     await sponsorPage.close();
   });
 
+  // ── Step 13: Invite-only campaign cannot bypass licence via pilot path ──
+  test("13 — Invite-only standard campaign blocked without licence; pilot type unaffected by visibility", async () => {
+    const sponsorPage = await state.sponsorContext.newPage();
+    await sponsorPage.goto(`${BASE}/en/dashboard`);
+
+    // 13a: Create an invite-only STANDARD campaign
+    const { rows: inviteCampaign } = await pool.query(
+      `INSERT INTO campaigns (organization_id, owner_user_id, title, objective, budget, campaign_type, visibility, max_slots, deliverables)
+       VALUES ($1, $2, 'Invite-Only Standard Campaign', 'Restricted commercial campaign', 8000, 'standard', 'invite_only', 1, '[]'::jsonb)
+       RETURNING id`,
+      [state.sponsorOrgId, state.sponsorUserId]
+    );
+    await pool.query("UPDATE campaigns SET status = 'active' WHERE id = $1", [inviteCampaign[0].id]);
+
+    // Clear all licences to test from clean state
+    await pool.query("DELETE FROM commercial_licences WHERE organization_id = $1", [state.sponsorOrgId]);
+
+    // 13b: Invite-only standard campaign still requires licence — visibility doesn't bypass
+    const inviteResult = await sponsorPage.evaluate(
+      async ({ base, campaignId }) => {
+        const r = await fetch(`${base}/api/pilot/campaigns/${campaignId}/activate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: "youtube" }),
+        });
+        return { status: r.status, body: await r.json() };
+      },
+      { base: BASE, campaignId: inviteCampaign[0].id }
+    );
+    expect(inviteResult.status).toBe(403);
+    expect(inviteResult.body.reason).toBe("no_active_licence_for_channel");
+
+    // 13c: Create an invite-only PILOT campaign — should activate freely
+    const { rows: invitePilot } = await pool.query(
+      `INSERT INTO campaigns (organization_id, owner_user_id, title, objective, budget, campaign_type, visibility, max_slots, deliverables)
+       VALUES ($1, $2, 'Invite-Only Pilot Campaign', 'Pilot test', 1000, 'pilot', 'invite_only', 1, '[]'::jsonb)
+       RETURNING id`,
+      [state.sponsorOrgId, state.sponsorUserId]
+    );
+    await pool.query("UPDATE campaigns SET status = 'active' WHERE id = $1", [invitePilot[0].id]);
+
+    const pilotInviteResult = await sponsorPage.evaluate(
+      async ({ base, campaignId }) => {
+        const r = await fetch(`${base}/api/pilot/campaigns/${campaignId}/activate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: "youtube" }),
+        });
+        return { status: r.status, body: await r.json() };
+      },
+      { base: BASE, campaignId: invitePilot[0].id }
+    );
+    expect(pilotInviteResult.status).toBe(200);
+    expect(pilotInviteResult.body.activated).toBe(true);
+
+    await sponsorPage.close();
+  });
+
+  // ── Step 14: Licence scoped to exact org, not just platform ──────────
+  test("14 — Licence is scoped to the publishing org; another org's licence does not grant access", async () => {
+    const sponsorPage = await state.sponsorContext.newPage();
+    await sponsorPage.goto(`${BASE}/en/dashboard`);
+
+    // 14a: Create a second organization (different sponsor)
+    const { rows: otherOrg } = await pool.query(
+      `INSERT INTO organizations (name_en, name_ar, org_type, verification_status)
+       VALUES ('Other Corp', 'شركة أخرى', 'brand', 'pending')
+       RETURNING id`
+    );
+    const otherOrgId = otherOrg[0].id;
+
+    // 14b: Give the other org a valid youtube licence
+    await pool.query(
+      `INSERT INTO commercial_licences (organization_id, channel, status, expires_at)
+       VALUES ($1, 'youtube', 'active', now() + interval '90 days')`,
+      [otherOrgId]
+    );
+
+    // 14c: Sponsor org still has no licence (cleared in step 13)
+    // Create a standard campaign for the sponsor org
+    const { rows: scopedCampaign } = await pool.query(
+      `INSERT INTO campaigns (organization_id, owner_user_id, title, objective, budget, campaign_type, visibility, max_slots, deliverables)
+       VALUES ($1, $2, 'Scoped Licence Test Campaign', 'Test org scoping', 3000, 'standard', 'public', 1, '[]'::jsonb)
+       RETURNING id`,
+      [state.sponsorOrgId, state.sponsorUserId]
+    );
+    await pool.query("UPDATE campaigns SET status = 'active' WHERE id = $1", [scopedCampaign[0].id]);
+
+    // 14d: Activation blocked — the OTHER org has a licence, but not THIS org
+    const crossOrgResult = await sponsorPage.evaluate(
+      async ({ base, campaignId }) => {
+        const r = await fetch(`${base}/api/pilot/campaigns/${campaignId}/activate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: "youtube" }),
+        });
+        return { status: r.status, body: await r.json() };
+      },
+      { base: BASE, campaignId: scopedCampaign[0].id }
+    );
+    expect(crossOrgResult.status).toBe(403);
+    expect(crossOrgResult.body.reason).toBe("no_active_licence_for_channel");
+
+    // 14e: Now give THIS org a valid youtube licence
+    await pool.query(
+      `INSERT INTO commercial_licences (organization_id, channel, status, expires_at)
+       VALUES ($1, 'youtube', 'active', now() + interval '90 days')`,
+      [state.sponsorOrgId]
+    );
+
+    // 14f: Same campaign now activates — licence matched to the correct org
+    const ownLicenceResult = await sponsorPage.evaluate(
+      async ({ base, campaignId }) => {
+        const r = await fetch(`${base}/api/pilot/campaigns/${campaignId}/activate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: "youtube" }),
+        });
+        return { status: r.status, body: await r.json() };
+      },
+      { base: BASE, campaignId: scopedCampaign[0].id }
+    );
+    expect(ownLicenceResult.status).toBe(200);
+    expect(ownLicenceResult.body.activated).toBe(true);
+
+    // 14g: Verify the other org cannot activate sponsor's campaign (not_campaign_owner)
+    // Create a campaign owned by the other org
+    const { rows: otherUser } = await pool.query(
+      `INSERT INTO users (email, display_name, password_hash)
+       VALUES ('other@corp.test', 'Other User', 'hash')
+       RETURNING id`
+    );
+    await pool.query(
+      `INSERT INTO memberships (user_id, organization_id, role)
+       VALUES ($1, $2, 'advertiser')`,
+      [otherUser[0].id, otherOrgId]
+    );
+    const { rows: otherCampaign } = await pool.query(
+      `INSERT INTO campaigns (organization_id, owner_user_id, title, objective, budget, campaign_type, visibility, max_slots, deliverables)
+       VALUES ($1, $2, 'Other Org Campaign', 'Other org test', 2000, 'standard', 'public', 1, '[]'::jsonb)
+       RETURNING id`,
+      [otherOrgId, otherUser[0].id]
+    );
+    await pool.query("UPDATE campaigns SET status = 'active' WHERE id = $1", [otherCampaign[0].id]);
+
+    // Sponsor user tries to activate OTHER org's campaign — blocked as not_campaign_owner
+    const ownerCheckResult = await sponsorPage.evaluate(
+      async ({ base, campaignId }) => {
+        const r = await fetch(`${base}/api/pilot/campaigns/${campaignId}/activate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: "youtube" }),
+        });
+        return { status: r.status, body: await r.json() };
+      },
+      { base: BASE, campaignId: otherCampaign[0].id }
+    );
+    expect(ownerCheckResult.status).toBe(403);
+    expect(ownerCheckResult.body.reason).toBe("not_campaign_owner");
+
+    await sponsorPage.close();
+  });
+
   // ── Cleanup ───────────────────────────────────────────────────────
   test("cleanup — close browser contexts", async () => {
     if (state.sponsorContext) await state.sponsorContext.close();

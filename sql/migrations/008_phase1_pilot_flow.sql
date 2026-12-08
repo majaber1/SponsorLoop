@@ -29,7 +29,8 @@ ALTER TABLE deals ADD CONSTRAINT deals_stage_check CHECK (
     'offer','accepted','awaiting_stream','awaiting_evidence_approval',
     'disputed','cancelled'
   )
-);
+) NOT VALID;
+ALTER TABLE deals VALIDATE CONSTRAINT deals_stage_check;
 
 -- Campaigns: add pilot-specific fields
 ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS campaign_type text NOT NULL DEFAULT 'standard' CHECK (campaign_type IN ('standard','pilot'));
