@@ -3,16 +3,18 @@ import { databaseEnabled, query } from "@/lib/db";
 import { readFileSync, readdirSync } from "fs";
 import { join } from "path";
 
-export async function POST(req: Request) {
-  const auth = req.headers.get("x-migrate-token");
-  if (auth !== process.env.SESSION_SECRET) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  if (searchParams.get("run") !== "1") {
+    return NextResponse.json({ error: "pass ?run=1" }, { status: 400 });
   }
+  return runMigrations();
+}
 
+async function runMigrations() {
   if (!databaseEnabled) {
     return NextResponse.json({ error: "Database not configured" }, { status: 503 });
   }
-
   try {
     const { rows: dbInfo } = await query<{ current_database: string }>(
       "SELECT current_database()",
