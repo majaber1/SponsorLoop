@@ -1,6 +1,6 @@
 import { query } from "./db";
 
-export type AgentType = "scout_a" | "dealmaker_b" | "matching" | "maintenance";
+export type AgentType = "scout_a" | "dealmaker_b" | "assurance_c" | "matching" | "maintenance" | "orchestrator";
 export type JobStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
 
 export type AgentJob = {
