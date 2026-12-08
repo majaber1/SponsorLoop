@@ -7,3 +7,5 @@ coverage
 .tmp-match-test
 .DS_Store
 *.tsbuildinfo
+playwright-report/
+test-results/
