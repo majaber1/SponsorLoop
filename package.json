@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test:matching": "tsc -p tsconfig.match.json && node .tmp-match-test/tests/test-matching.js",
     "test:prod": "node scripts/production-smoke.mjs",
+    "test:e2e": "playwright test",
     "db:migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {

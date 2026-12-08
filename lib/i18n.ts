@@ -19,6 +19,8 @@ export const dictionary = {
       evidence: "مركز الأدلة",
       portfolio: "المحفظة",
       disputes: "النزاعات",
+      milestones: "مراحل الدفع",
+      agreements: "الاتفاقيات",
       compliance: "الثقة والامتثال",
       pricing: "الأسعار"
     },
@@ -98,6 +100,8 @@ export const dictionary = {
       evidence: "Evidence",
       portfolio: "Portfolio",
       disputes: "Disputes",
+      milestones: "Milestones",
+      agreements: "Agreements",
       compliance: "Trust & Compliance",
       pricing: "Pricing"
     },
