@@ -75,6 +75,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             <Link className="sl-btn sl-btn-outline compact" href={localePath(locale, "marketplace")}>
               {ar ? "استكشف الكل" : "Browse all"} <Arrow size={16} />
             </Link>
+            <Link className="sl-examples-link" href={localePath(locale, "showcase")}>
+              {ar ? "شاهد أمثلة توضيحية" : "View examples"} <Arrow size={14} />
+            </Link>
           </div>
         </div>
       </section>

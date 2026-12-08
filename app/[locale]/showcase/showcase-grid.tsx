@@ -18,29 +18,37 @@ type Entity = {
   packages?: readonly { name: string; nameAr?: string; price: number; description: string; deliverables: readonly string[]; estimatedReach?: number; durationDays?: number; exclusivity?: string }[];
 };
 
-function EntityCard({ entity, onClick }: { entity: Entity; onClick: () => void }) {
-  const typeLabel: Record<string, string> = {
-    sponsor: "Sponsor",
-    podcast: "Podcast",
-    exhibition: "Exhibition",
-    creator: "Brand / Creator",
-  };
+const typeLabelEn: Record<string, string> = {
+  sponsor: "Sponsor",
+  podcast: "Podcast",
+  exhibition: "Exhibition",
+  creator: "Brand / Creator",
+};
+const typeLabelAr: Record<string, string> = {
+  sponsor: "راعٍ",
+  podcast: "بودكاست",
+  exhibition: "معرض",
+  creator: "علامة تجارية",
+};
+
+function EntityCard({ entity, onClick, ar }: { entity: Entity; onClick: () => void; ar: boolean }) {
+  const labels = ar ? typeLabelAr : typeLabelEn;
 
   return (
     <button className="showcase-card" onClick={onClick} type="button">
       <div className="showcase-card-header">
         <span className={`showcase-badge showcase-badge-${entity.entity_type}`}>
-          {typeLabel[entity.entity_type] ?? entity.entity_type}
+          {labels[entity.entity_type] ?? entity.entity_type}
         </span>
         <span className="showcase-city">{entity.city}, {entity.country_code}</span>
       </div>
-      <h3>{entity.name_en}</h3>
-      {entity.name_ar && <p className="showcase-name-ar">{entity.name_ar}</p>}
+      <h3>{ar && entity.name_ar ? entity.name_ar : entity.name_en}</h3>
+      {ar ? (entity.name_en ? <p className="showcase-name-ar">{entity.name_en}</p> : null) : (entity.name_ar ? <p className="showcase-name-ar">{entity.name_ar}</p> : null)}
       <p className="showcase-industry">{entity.industry}</p>
-      <p className="showcase-desc">{entity.description_en}</p>
+      <p className="showcase-desc">{ar && (entity as any).description_ar ? (entity as any).description_ar : entity.description_en}</p>
       <div className="showcase-stats">
-        <span>Reach: {(entity.estimated_reach / 1000).toFixed(0)}K+</span>
-        <span>{entity.objectives.length} objectives</span>
+        <span>{ar ? "الوصول:" : "Reach:"} {(entity.estimated_reach / 1000).toFixed(0)}K+</span>
+        <span>{entity.objectives.length} {ar ? "أهداف" : "objectives"}</span>
       </div>
     </button>
   );
@@ -124,33 +132,34 @@ function MatchCard({ match }: { match: EnhancedMatchResult }) {
   );
 }
 
-function EntityDetail({ entity, onClose }: { entity: Entity; onClose: () => void }) {
+function EntityDetail({ entity, onClose, ar }: { entity: Entity; onClose: () => void; ar: boolean }) {
+  const labels = ar ? typeLabelAr : typeLabelEn;
   return (
     <div className="showcase-modal-overlay" onClick={onClose}>
       <div className="showcase-modal" onClick={(e) => e.stopPropagation()}>
-        <button className="showcase-modal-close" onClick={onClose} type="button">×</button>
+        <button className="showcase-modal-close" onClick={onClose} type="button">&times;</button>
         <div className="showcase-modal-header">
           <span className={`showcase-badge showcase-badge-${entity.entity_type}`}>
-            {entity.entity_type}
+            {labels[entity.entity_type] ?? entity.entity_type}
           </span>
-          <h2>{entity.name_en}</h2>
-          {entity.name_ar && <p className="showcase-name-ar">{entity.name_ar}</p>}
+          <h2>{ar && entity.name_ar ? entity.name_ar : entity.name_en}</h2>
+          {ar ? (entity.name_en ? <p className="showcase-name-ar">{entity.name_en}</p> : null) : (entity.name_ar ? <p className="showcase-name-ar">{entity.name_ar}</p> : null)}
         </div>
         <p className="showcase-industry">{entity.industry}</p>
-        <p>{entity.description_en}</p>
+        <p>{ar && (entity as any).description_ar ? (entity as any).description_ar : entity.description_en}</p>
         <div className="showcase-stats">
-          <span>📍 {entity.city}, {entity.country_code}</span>
-          <span>📢 Reach: {(entity.estimated_reach / 1000).toFixed(0)}K+</span>
+          <span>{entity.city}, {entity.country_code}</span>
+          <span>{ar ? "الوصول:" : "Reach:"} {(entity.estimated_reach / 1000).toFixed(0)}K+</span>
         </div>
 
-        <h3>Objectives</h3>
+        <h3>{ar ? "الأهداف" : "Objectives"}</h3>
         <div className="showcase-tags">
           {entity.objectives.map((o) => (
             <span key={o} className="showcase-tag">{String(o).replace(/_/g, " ")}</span>
           ))}
         </div>
 
-        <h3>Target Audience</h3>
+        <h3>{ar ? "الجمهور المستهدف" : "Target Audience"}</h3>
         <div className="showcase-tags">
           {entity.target_audience.map((a) => (
             <span key={a} className="showcase-tag">{String(a).replace(/_/g, " ")}</span>
@@ -159,18 +168,18 @@ function EntityDetail({ entity, onClose }: { entity: Entity; onClose: () => void
 
         {entity.packages && entity.packages.length > 0 && (
           <>
-            <h3>Sponsorship Packages</h3>
+            <h3>{ar ? "باقات الرعاية" : "Sponsorship Packages"}</h3>
             <div className="packages-grid">
               {entity.packages.map((pkg) => (
                 <div key={pkg.name} className="package-card">
-                  <h4>{pkg.name}</h4>
-                  {pkg.nameAr && <p className="pkg-name-ar">{pkg.nameAr}</p>}
-                  <div className="pkg-price">SAR {pkg.price.toLocaleString()}</div>
+                  <h4>{ar && pkg.nameAr ? pkg.nameAr : pkg.name}</h4>
+                  {ar ? (pkg.name ? <p className="pkg-name-ar">{pkg.name}</p> : null) : (pkg.nameAr ? <p className="pkg-name-ar">{pkg.nameAr}</p> : null)}
+                  <div className="pkg-price">{pkg.price.toLocaleString(ar ? "ar-SA" : "en-SA")} {ar ? "ريال" : "SAR"}</div>
                   <p>{pkg.description}</p>
                   {pkg.estimatedReach && (
-                    <span className="pkg-reach">Reach: {pkg.estimatedReach.toLocaleString()}</span>
+                    <span className="pkg-reach">{ar ? "الوصول:" : "Reach:"} {pkg.estimatedReach.toLocaleString()}</span>
                   )}
-                  {pkg.durationDays && <span className="pkg-duration">{pkg.durationDays} days</span>}
+                  {pkg.durationDays && <span className="pkg-duration">{pkg.durationDays} {ar ? "يوم" : "days"}</span>}
                   {pkg.exclusivity && <span className="pkg-exclusive">{pkg.exclusivity}</span>}
                   <ul className="pkg-deliverables">
                     {pkg.deliverables.map((d, i) => <li key={i}>{d}</li>)}
@@ -182,7 +191,9 @@ function EntityDetail({ entity, onClose }: { entity: Entity; onClose: () => void
         )}
 
         <p className="showcase-disclaimer">
-          This is a demonstration profile. All data shown is for illustrative purposes only.
+          {ar
+            ? "هذا ملف تعريفي توضيحي. جميع البيانات المعروضة لأغراض العرض فقط ولا تمثل شراكة فعلية."
+            : "This is a demonstration profile. All data shown is for illustrative purposes only and does not represent an actual partnership."}
         </p>
       </div>
     </div>
@@ -190,14 +201,17 @@ function EntityDetail({ entity, onClose }: { entity: Entity; onClose: () => void
 }
 
 export function ShowcaseGrid({
+  locale,
   sponsors,
   seekers,
   matches,
 }: {
+  locale: string;
   sponsors: Entity[];
   seekers: Entity[];
   matches: EnhancedMatchResult[];
 }) {
+  const ar = locale === "ar";
   const [selected, setSelected] = useState<Entity | null>(null);
   const [tab, setTab] = useState<"entities" | "matches">("entities");
 
@@ -209,33 +223,33 @@ export function ShowcaseGrid({
           onClick={() => setTab("entities")}
           type="button"
         >
-          Demo Entities ({sponsors.length + seekers.length})
+          {ar ? "ملفات توضيحية" : "Demo Entities"} ({sponsors.length + seekers.length})
         </button>
         <button
           className={`showcase-tab ${tab === "matches" ? "active" : ""}`}
           onClick={() => setTab("matches")}
           type="button"
         >
-          AI Matches ({matches.length})
+          {ar ? "مطابقات ذكية" : "AI Matches"} ({matches.length})
         </button>
       </div>
 
       {tab === "entities" && (
         <>
           <section className="showcase-section">
-            <h2>Sponsors</h2>
+            <h2>{ar ? "الرعاة" : "Sponsors"}</h2>
             <div className="showcase-grid">
               {sponsors.map((s) => (
-                <EntityCard key={s.slug} entity={s} onClick={() => setSelected(s)} />
+                <EntityCard key={s.slug} entity={s} onClick={() => setSelected(s)} ar={ar} />
               ))}
             </div>
           </section>
 
           <section className="showcase-section">
-            <h2>Sponsorship Seekers</h2>
+            <h2>{ar ? "الباحثون عن رعاية" : "Sponsorship Seekers"}</h2>
             <div className="showcase-grid">
               {seekers.map((s) => (
-                <EntityCard key={s.slug} entity={s} onClick={() => setSelected(s)} />
+                <EntityCard key={s.slug} entity={s} onClick={() => setSelected(s)} ar={ar} />
               ))}
             </div>
           </section>
@@ -244,10 +258,11 @@ export function ShowcaseGrid({
 
       {tab === "matches" && (
         <section className="showcase-section">
-          <h2>AI-Powered Match Results</h2>
+          <h2>{ar ? "نتائج المطابقة الذكية" : "AI-Powered Match Results"}</h2>
           <p className="section-desc">
-            Three showcase scenarios demonstrating SponsorLoop&apos;s matching engine
-            with explainable, 0–100 scoring across 8 weighted components.
+            {ar
+              ? "ثلاثة سيناريوهات توضيحية تُظهر محرك المطابقة في سبونسرلوب بتسجيل من 0 إلى 100 عبر 8 معايير مرجّحة."
+              : "Three showcase scenarios demonstrating SponsorLoop’s matching engine with explainable, 0–100 scoring across 8 weighted components."}
           </p>
           <div className="matches-list">
             {matches.map((m) => (
@@ -257,7 +272,7 @@ export function ShowcaseGrid({
         </section>
       )}
 
-      {selected && <EntityDetail entity={selected} onClose={() => setSelected(null)} />}
+      {selected && <EntityDetail entity={selected} onClose={() => setSelected(null)} ar={ar} />}
     </>
   );
 }

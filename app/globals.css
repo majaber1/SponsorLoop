@@ -462,7 +462,9 @@ body:lang(ar) { font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; }
 
 .sl-opp-placeholder { pointer-events: none; opacity: .75; }
 .sl-example-label { grid-column: 1 / -1; font-size: .82rem; color: var(--sl-muted); font-style: italic; margin: 0 0 -8px; }
-.sl-opp-footer { margin-top: 24px; text-align: center; }
+.sl-opp-footer { margin-top: 24px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.sl-examples-link { font-size: .85rem; color: var(--sl-muted); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; transition: color .15s; }
+.sl-examples-link:hover { color: var(--sl-lime); }
 
 /* Mobile */
 @media (max-width: 1020px) {
