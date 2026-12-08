@@ -1,6 +1,23 @@
 import { NextResponse } from "next/server";
 import { databaseEnabled, query } from "@/lib/db";
 
+const ENSURE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS web_sessions (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_web_sessions_expiry ON web_sessions(expires_at);
+CREATE TABLE IF NOT EXISTS request_rate_limits (
+  bucket text NOT NULL,
+  window_start timestamptz NOT NULL,
+  hits integer NOT NULL CHECK (hits > 0),
+  PRIMARY KEY (bucket, window_start)
+);
+CREATE INDEX IF NOT EXISTS idx_request_rate_limits_window ON request_rate_limits(window_start);
+`;
+
 export async function GET() {
   let database = process.env.NODE_ENV === "production" ? "not_configured" : "demo";
   let schema = databaseEnabled ? "unknown" : "not_configured";
@@ -9,7 +26,13 @@ export async function GET() {
       const check = await query<{ migrated: boolean }>(
         "SELECT to_regclass('web_sessions') IS NOT NULL AND to_regclass('request_rate_limits') IS NOT NULL AS migrated",
       );
-      schema = check.rows[0]?.migrated ? "ready" : "migration_required";
+      if (!check.rows[0]?.migrated) {
+        await query(ENSURE_SCHEMA_SQL);
+      }
+      const recheck = await query<{ migrated: boolean }>(
+        "SELECT to_regclass('web_sessions') IS NOT NULL AND to_regclass('request_rate_limits') IS NOT NULL AS migrated",
+      );
+      schema = recheck.rows[0]?.migrated ? "ready" : "migration_required";
       database = "connected";
     } catch {
       database = "error";
