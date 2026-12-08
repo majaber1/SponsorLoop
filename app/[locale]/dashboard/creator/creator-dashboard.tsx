@@ -1,8 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 type Tab = "profile" | "packages" | "proposals" | "earnings";
+
+type CreatorData = {
+  pipelineSummary: Record<string, number>;
+  agreements: Array<{ id: string; title: string; total_value: number; currency: string; status: string; start_date: string; end_date: string }>;
+};
 
 export function CreatorDashboardClient({
   locale,
@@ -12,7 +17,29 @@ export function CreatorDashboardClient({
   userName: string;
 }) {
   const [tab, setTab] = useState<Tab>("profile");
+  const [data, setData] = useState<CreatorData | null>(null);
+  const [loading, setLoading] = useState(true);
   const ar = locale === "ar";
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const [pipelineRes, agreementsRes] = await Promise.all([
+          fetch("/api/pipeline?view=summary").then(r => r.ok ? r.json() : { summary: {} }),
+          fetch("/api/agreements").then(r => r.ok ? r.json() : { agreements: [] }),
+        ]);
+        setData({
+          pipelineSummary: pipelineRes.summary ?? {},
+          agreements: agreementsRes.agreements ?? [],
+        });
+      } catch {
+        setData({ pipelineSummary: {}, agreements: [] });
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, []);
 
   const tabs: { key: Tab; label: string; labelAr: string }[] = [
     { key: "profile", label: "Profile & Media Kit", labelAr: "الملف الشخصي وعدة الإعلام" },
@@ -49,10 +76,16 @@ export function CreatorDashboardClient({
           ))}
         </div>
 
-        {tab === "profile" && <ProfileSection ar={ar} userName={userName} />}
-        {tab === "packages" && <PackagesSection ar={ar} />}
-        {tab === "proposals" && <ProposalsSection ar={ar} />}
-        {tab === "earnings" && <EarningsSection ar={ar} />}
+        {loading ? (
+          <div className="sponsor-empty-state">{ar ? "جارِ التحميل..." : "Loading..."}</div>
+        ) : (
+          <>
+            {tab === "profile" && <ProfileSection ar={ar} userName={userName} />}
+            {tab === "packages" && <PackagesSection ar={ar} />}
+            {tab === "proposals" && <ProposalsSection ar={ar} data={data!} />}
+            {tab === "earnings" && <EarningsSection ar={ar} data={data!} />}
+          </>
+        )}
       </div>
     </section>
   );
@@ -126,46 +159,76 @@ function PackagesSection({ ar }: { ar: boolean }) {
   );
 }
 
-function ProposalsSection({ ar }: { ar: boolean }) {
+function ProposalsSection({ ar, data }: { ar: boolean; data: CreatorData }) {
+  const summary = data.pipelineSummary;
+  const incoming = (summary.proposal_prepared || 0) + (summary.contacted || 0);
+  const accepted = (summary.negotiating || 0) + (summary.agreement_signed || 0) + (summary.campaign_active || 0);
+  const completed = summary.campaign_completed || 0;
+
   return (
     <div className="sponsor-dashboard-section">
       <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
         <div className="kpi-card">
           <small>{ar ? "عروض واردة" : "Incoming Proposals"}</small>
-          <strong>0</strong>
+          <strong>{incoming}</strong>
           <b>{ar ? "بانتظار المراجعة" : "Awaiting review"}</b>
         </div>
         <div className="kpi-card">
           <small>{ar ? "عروض مقبولة" : "Accepted Proposals"}</small>
-          <strong>0</strong>
+          <strong>{accepted}</strong>
           <b>{ar ? "قيد التنفيذ" : "In progress"}</b>
         </div>
         <div className="kpi-card">
-          <small>{ar ? "عروض مرفوضة" : "Declined Proposals"}</small>
-          <strong>0</strong>
-          <b>{ar ? "هذا الشهر" : "This month"}</b>
+          <small>{ar ? "حملات مكتملة" : "Completed Campaigns"}</small>
+          <strong>{completed}</strong>
+          <b>{ar ? "مع تقارير الأداء" : "With performance reports"}</b>
         </div>
       </div>
 
-      <div className="panel" style={{ marginTop: 20, padding: 20 }}>
-        <strong>{ar ? "العروض الأخيرة" : "Recent Proposals"}</strong>
-        <p className="sponsor-empty-state">
-          {ar
-            ? "لا توجد عروض واردة بعد. ستظهر هنا عند وصول عروض من الرعاة."
-            : "No incoming proposals yet. They will appear here when sponsors send proposals."}
-        </p>
-      </div>
+      {data.agreements.length > 0 ? (
+        <div className="panel" style={{ marginTop: 20, padding: 20 }}>
+          <strong>{ar ? "العروض الأخيرة" : "Recent Proposals"}</strong>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
+            {data.agreements.map(a => (
+              <div key={a.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", borderRadius: 10, border: "1px solid var(--line)" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <strong style={{ fontSize: ".92rem" }}>{a.title}</strong>
+                  <small style={{ color: "var(--muted)", fontSize: ".82rem" }}>{a.start_date?.slice(0, 10)} — {a.end_date?.slice(0, 10)}</small>
+                </div>
+                <div style={{ textAlign: "end" }}>
+                  <strong style={{ color: "var(--green)" }}>{(a.total_value || 0).toLocaleString()} {a.currency || "SAR"}</strong>
+                  <span className="stage-pill" style={{ display: "block", marginTop: 4 }}>{a.status}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="panel" style={{ marginTop: 20, padding: 20 }}>
+          <strong>{ar ? "العروض الأخيرة" : "Recent Proposals"}</strong>
+          <p className="sponsor-empty-state">
+            {ar
+              ? "لا توجد عروض واردة بعد. ستظهر هنا عند وصول عروض من الرعاة."
+              : "No incoming proposals yet. They will appear here when sponsors send proposals."}
+          </p>
+        </div>
+      )}
     </div>
   );
 }
 
-function EarningsSection({ ar }: { ar: boolean }) {
+function EarningsSection({ ar, data }: { ar: boolean; data: CreatorData }) {
+  const totalEarnings = data.agreements
+    .filter(a => a.status === "completed" || a.status === "active")
+    .reduce((s, a) => s + (a.total_value || 0), 0);
+  const hasEarnings = totalEarnings > 0;
+
   return (
     <div className="sponsor-dashboard-section">
       <div className="kpi-grid">
         <div className="kpi-card">
           <small>{ar ? "إجمالي الأرباح" : "Total Earnings"}</small>
-          <strong>—</strong>
+          <strong>{hasEarnings ? `${totalEarnings.toLocaleString()} SAR` : "—"}</strong>
           <b>{ar ? "منذ البداية" : "All time"}</b>
         </div>
         <div className="kpi-card">

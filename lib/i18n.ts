@@ -15,6 +15,10 @@ export const dictionary = {
       planner: "مخطط AI",
       dashboard: "لوحة التحكم",
       deals: "الصفقات",
+      creative: "المواد الإبداعية",
+      evidence: "مركز الأدلة",
+      portfolio: "المحفظة",
+      disputes: "النزاعات",
       compliance: "الثقة والامتثال",
       pricing: "الأسعار"
     },
@@ -90,6 +94,10 @@ export const dictionary = {
       planner: "AI Planner",
       dashboard: "Dashboard",
       deals: "Deals",
+      creative: "Creative",
+      evidence: "Evidence",
+      portfolio: "Portfolio",
+      disputes: "Disputes",
       compliance: "Trust & Compliance",
       pricing: "Pricing"
     },

@@ -3,7 +3,7 @@ import { databaseEnabled } from "@/lib/db";
 import { dictionary, localePath } from "@/lib/i18n";
 import { getSession } from "@/lib/session";
 import type { Locale } from "@/lib/types";
-import { BarChart, Globe, Layers, Megaphone, Shield, Sparkles, TrendingUp, User } from "./icons";
+import { BarChart, Globe, Shield, Sparkles, User } from "./icons";
 import { MobileMenuButton, SignOutButton } from "./mobile-nav";
 import { NotificationBell } from "./notification-bell";
 
@@ -23,10 +23,10 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
             <Link href={localePath(locale, "marketplace")}>{t.nav.marketplace}</Link>
             <Link href={localePath(locale, "planner")}><Sparkles size={16}/>{t.nav.planner}</Link>
             <Link href={localePath(locale, "deals")}>{t.nav.deals}</Link>
-            <Link href={localePath(locale, "requests")}><Megaphone size={16}/>{locale === "ar" ? "طلبات رعاية" : "Requests"}</Link>
+            <Link href={localePath(locale, "creative")}>{t.nav.creative}</Link>
+            <Link href={localePath(locale, "evidence")}>{t.nav.evidence}</Link>
+            <Link href={localePath(locale, "portfolio")}>{t.nav.portfolio}</Link>
             <Link href={localePath(locale, "analytics")}><BarChart size={16}/>{locale === "ar" ? "التحليلات" : "Analytics"}</Link>
-            <Link href={localePath(locale, "insights")}><TrendingUp size={16}/>{locale === "ar" ? "رؤى السوق" : "Insights"}</Link>
-            <Link href={localePath(locale, "compare")}><Layers size={16}/>{locale === "ar" ? "قارن" : "Compare"}</Link>
             <Link href={localePath(locale, "compliance")}>{t.nav.compliance}</Link>
             <Link href={localePath(locale, "pricing")}>{t.nav.pricing}</Link>
           </nav>
@@ -53,8 +53,8 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
             <div className="brand footer-brand"><span className="brand-mark"><span>S</span></span><span><strong>SponsorLoop</strong><small>{t.tagline}</small></span></div>
             <p>{locale === "ar" ? "منصة سعودية تربط العلامات التجارية بأفضل فرص الرعاية والإعلان، من الاكتشاف إلى القياس." : "A Saudi-first marketplace connecting brands with high-fit sponsorship and advertising opportunities, from discovery to measurement."}</p>
           </div>
-          <div><strong>{locale === "ar" ? "المنتج" : "Product"}</strong><Link href={localePath(locale,"marketplace")}>{t.nav.marketplace}</Link><Link href={localePath(locale,"planner")}>{t.nav.planner}</Link><Link href={localePath(locale,"requests")}>{locale === "ar" ? "طلبات رعاية" : "Sponsorship Requests"}</Link><Link href={localePath(locale,"analytics")}>{locale === "ar" ? "التحليلات" : "Analytics"}</Link><Link href={localePath(locale,"insights")}>{locale === "ar" ? "رؤى السوق" : "Market Insights"}</Link><Link href={localePath(locale,"compare")}>{locale === "ar" ? "المقارنة" : "Compare"}</Link><Link href={localePath(locale,"pricing")}>{t.nav.pricing}</Link></div>
-          <div><strong>{locale === "ar" ? "الثقة" : "Trust"}</strong><Link href={localePath(locale,"compliance")}><Shield size={15}/>{t.nav.compliance}</Link><span>{locale === "ar" ? "تحقق الجهات" : "Organization verification"}</span><span>{locale === "ar" ? "سجل تدقيق" : "Audit trail"}</span></div>
+          <div><strong>{locale === "ar" ? "المنتج" : "Product"}</strong><Link href={localePath(locale,"marketplace")}>{t.nav.marketplace}</Link><Link href={localePath(locale,"planner")}>{t.nav.planner}</Link><Link href={localePath(locale,"creative")}>{t.nav.creative}</Link><Link href={localePath(locale,"evidence")}>{t.nav.evidence}</Link><Link href={localePath(locale,"portfolio")}>{t.nav.portfolio}</Link><Link href={localePath(locale,"pricing")}>{t.nav.pricing}</Link></div>
+          <div><strong>{locale === "ar" ? "الثقة" : "Trust"}</strong><Link href={localePath(locale,"compliance")}><Shield size={15}/>{t.nav.compliance}</Link><Link href={localePath(locale,"disputes")}>{t.nav.disputes}</Link><span>{locale === "ar" ? "تحقق الجهات" : "Organization verification"}</span><span>{locale === "ar" ? "سجل تدقيق" : "Audit trail"}</span></div>
         </div>
         <div className="container footer-bottom"><span>© 2026 SponsorLoop</span><span>{locale === "ar" ? "مصمم للسعودية، قابل للتوسع خليجيًا" : "Built for Saudi Arabia, ready for the GCC"}</span></div>
       </footer>
