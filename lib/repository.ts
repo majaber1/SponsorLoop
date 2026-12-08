@@ -1,8 +1,12 @@
 import { canAdvanceDeal } from "./deal-transitions";
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { databaseEnabled, pool, query } from "./db";
+import { databaseEnabled, isDatabaseReachable, pool, query } from "./db";
 import { demoState } from "./demo-store";
+
+async function useDemo(): Promise<boolean> {
+  return !databaseEnabled || !(await isDatabaseReachable());
+}
 import type { CampaignInput, Deal, DealStage, Opportunity, OpportunityCategory, SessionUser, SponsorshipRequest } from "./types";
 import { notifyOrganization } from "./operations";
 
@@ -32,7 +36,7 @@ function rowToOpportunity(row: any): Opportunity {
 }
 
 export async function listOpportunities(filters?: { category?: string; city?: string; q?: string }) {
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     let data = demoState.opportunities;
     if (filters?.category && filters.category !== "all") data = data.filter((x) => x.category === filters.category);
     if (filters?.city && filters.city !== "all") data = data.filter((x) => x.city.toLowerCase() === filters.city!.toLowerCase());
@@ -68,7 +72,7 @@ export async function listOpportunities(filters?: { category?: string; city?: st
 }
 
 export async function getOpportunity(id: string) {
-  if (!databaseEnabled) return demoState.opportunities.find((x) => x.id === id) ?? null;
+  if (await useDemo()) return demoState.opportunities.find((x) => x.id === id) ?? null;
   const result = await query<any>(`
     SELECT o.*, org.name_ar AS organization_name_ar, org.name_en AS organization_name_en
     FROM opportunities o JOIN organizations org ON org.id = o.organization_id
@@ -90,7 +94,7 @@ export async function createOpportunity(input: {
   audience: string[];
   formats: string[];
 }) {
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     const created: Opportunity = {
       id: `opp-${randomUUID()}`,
       organizationId: input.organizationId ?? "org-demo-owner",
@@ -130,7 +134,7 @@ export async function createOpportunity(input: {
 }
 
 export async function verifyOpportunity(id: string, approved: boolean) {
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     const opp = demoState.opportunities.find((x) => x.id === id);
     if (!opp) return null;
     if (approved) {
@@ -150,7 +154,7 @@ export async function verifyOpportunity(id: string, approved: boolean) {
 }
 
 export async function createCampaign(input: CampaignInput, organizationId?: string, userId?: string) {
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     const item = { ...input, id: `camp-${randomUUID()}`, createdAt: new Date().toISOString(), status: "draft" };
     demoState.campaigns.unshift(item);
     return item;
@@ -164,7 +168,7 @@ export async function createCampaign(input: CampaignInput, organizationId?: stri
 }
 
 export async function getCampaignBudget(id: string, organizationId?: string): Promise<number | null> {
-  if (!databaseEnabled) return demoState.campaigns.find(campaign => campaign.id === id)?.budget ?? null;
+  if (await useDemo()) return demoState.campaigns.find(campaign => campaign.id === id)?.budget ?? null;
   if (!organizationId) return null;
   const result = await query<{ budget: string }>(
     "SELECT budget FROM campaigns WHERE id::text=$1 AND organization_id=$2",
@@ -174,7 +178,7 @@ export async function getCampaignBudget(id: string, organizationId?: string): Pr
 }
 
 export async function listDeals(orgId?: string, all = false): Promise<Deal[]> {
-  if (!databaseEnabled) return demoState.deals;
+  if (await useDemo()) return demoState.deals;
   if (!orgId && !all) return [];
   const result = all
     ? await query<any>(`
@@ -212,7 +216,7 @@ export async function listDeals(orgId?: string, all = false): Promise<Deal[]> {
 export async function createDeal(input: { opportunityId: string; campaignId?: string; buyerOrgId?: string; amount?: number }) {
   const opportunity = await getOpportunity(input.opportunityId);
   if (!opportunity) throw new Error("Opportunity not found");
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     const buyerOrgId = input.buyerOrgId ?? "org-demo-brand";
     const existing = input.campaignId && demoState.deals.find(deal =>
       deal.campaignId === input.campaignId && deal.opportunityId === opportunity.id && deal.buyerOrgId === buyerOrgId
@@ -272,7 +276,7 @@ export async function updateDealStage(id: string, stage: DealStage, actor: Sessi
   const sideFor = (buyer: string, seller: string) =>
     actor.organizationId === buyer ? "buyer" : actor.organizationId === seller ? "seller" : actor.role === "admin" ? "admin" : null;
 
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     const deal = demoState.deals.find(item => item.id === id);
     const side = deal && sideFor(deal.buyerOrgId, deal.sellerOrgId);
     if (!deal || !side) return null;
@@ -325,7 +329,7 @@ export async function updateDealStage(id: string, stage: DealStage, actor: Sessi
 }
 
 export async function authenticate(email: string, password: string): Promise<SessionUser | null> {
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     const demoAccounts: Record<string, SessionUser> = {
       "demo@sponsorloop.sa": { id: "user-demo", email: "demo@sponsorloop.sa", name: "Demo Advertiser", locale: "ar", role: "advertiser", organizationId: "org-demo-brand", organizationName: "Demo Brand" },
       "owner@sponsorloop.sa": { id: "user-owner", email: "owner@sponsorloop.sa", name: "Demo Rights Holder", locale: "ar", role: "owner", organizationId: "org-demo-owner", organizationName: "Demo Rights Holder Org" },
@@ -347,14 +351,14 @@ export async function authenticate(email: string, password: string): Promise<Ses
 }
 
 export async function listNotifications(userId?: string) {
-  if (!databaseEnabled) return demoState.notifications;
+  if (await useDemo()) return demoState.notifications;
   if (!userId) return [];
   const result = await query<any>(`SELECT id,type,title_ar,title_en,body_ar,body_en,is_read,created_at,link FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50`, [userId]);
   return result.rows.map((row:any)=>({ id:row.id,type:row.type,titleAr:row.title_ar,titleEn:row.title_en,bodyAr:row.body_ar,bodyEn:row.body_en,read:row.is_read,createdAt:row.created_at,link:row.link ?? undefined }));
 }
 
 export async function markNotificationRead(id: string, userId?: string) {
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     const n = demoState.notifications.find((x) => x.id === id);
     if (n) n.read = true;
     return n ?? null;
@@ -365,14 +369,14 @@ export async function markNotificationRead(id: string, userId?: string) {
 }
 
 export async function listDealMessages(dealId: string, actorOrgId?: string, isAdmin=false) {
-  if (!databaseEnabled) return demoState.messages.filter((x) => x.dealId === dealId);
+  if (await useDemo()) return demoState.messages.filter((x) => x.dealId === dealId);
   if (!actorOrgId && !isAdmin) return [];
   const result = await query<any>(`SELECT m.* FROM deal_messages m JOIN deals d ON d.id=m.deal_id WHERE m.deal_id=$1 AND ($3::boolean OR d.buyer_org_id=$2 OR d.seller_org_id=$2) ORDER BY m.created_at`,[dealId,actorOrgId ?? null,isAdmin]);
   return result.rows.map((row:any)=>({id:row.id,dealId:row.deal_id,senderName:row.sender_name,senderRole:row.sender_role,message:row.message,createdAt:row.created_at}));
 }
 
 export async function addDealMessage(input: { dealId: string; senderName: string; senderRole: "buyer" | "seller" | "system"; message: string; senderUserId?: string; actorOrgId?: string; isAdmin?: boolean }) {
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     const msg = { ...input, id: `msg-${Date.now()}`, createdAt: new Date().toISOString() };
     demoState.messages.unshift(msg);
     return msg;
@@ -385,14 +389,14 @@ export async function addDealMessage(input: { dealId: string; senderName: string
 }
 
 export async function listReviews(dealId?: string, actorOrgId?: string, isAdmin=false) {
-  if (!databaseEnabled) return dealId ? demoState.reviews.filter((x) => x.dealId === dealId) : demoState.reviews;
+  if (await useDemo()) return dealId ? demoState.reviews.filter((x) => x.dealId === dealId) : demoState.reviews;
   if (!actorOrgId && !isAdmin) return [];
   const result = await query<any>(`SELECT r.* FROM reviews r JOIN deals d ON d.id=r.deal_id WHERE ($1::uuid IS NULL OR r.deal_id=$1) AND ($3::boolean OR d.buyer_org_id=$2 OR d.seller_org_id=$2) ORDER BY r.created_at DESC`,[dealId ?? null,actorOrgId ?? null,isAdmin]);
   return result.rows.map((row:any)=>({id:row.id,dealId:row.deal_id,rating:row.rating,comment:row.comment,reviewerName:row.reviewer_name,createdAt:row.created_at}));
 }
 
 export async function addReview(input: { dealId: string; rating: number; comment: string; reviewerName: string; reviewerUserId?: string; actorOrgId?: string; isAdmin?: boolean }) {
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     const rev = { ...input, id: `rev-${Date.now()}`, createdAt: new Date().toISOString() };
     demoState.reviews.push(rev);
     return rev;
@@ -403,13 +407,13 @@ export async function addReview(input: { dealId: string; rating: number; comment
 }
 
 export async function getFavorites(userId?: string) {
-  if (!databaseEnabled) return demoState.favorites;
+  if (await useDemo()) return demoState.favorites;
   if (!userId) return [];
   const result=await query<any>("SELECT opportunity_id FROM favorites WHERE user_id=$1 ORDER BY created_at DESC",[userId]); return result.rows.map((r:any)=>r.opportunity_id);
 }
 
 export async function toggleFavorite(opportunityId: string, userId?: string) {
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     const idx = demoState.favorites.indexOf(opportunityId);
     if (idx >= 0) demoState.favorites.splice(idx, 1);
     else demoState.favorites.push(opportunityId);
@@ -422,7 +426,7 @@ export async function toggleFavorite(opportunityId: string, userId?: string) {
 }
 
 export async function listSponsorshipRequests(filters?: { category?: string; city?: string }): Promise<SponsorshipRequest[]> {
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     let data = demoState.sponsorshipRequests;
     if (filters?.category && filters.category !== "all") data = data.filter((x) => x.category === filters.category);
     if (filters?.city && filters.city !== "all") data = data.filter((x) => x.city.toLowerCase() === filters.city!.toLowerCase());
@@ -454,7 +458,7 @@ export async function createSponsorshipRequest(input: {
     status: "open",
     createdAt: new Date().toISOString()
   };
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     demoState.sponsorshipRequests.unshift(request);
   } else {
     const result=await query<any>(`INSERT INTO sponsorship_requests (organization_id,organization_name_ar,organization_name_en,category,title_ar,title_en,description_ar,description_en,city,budget_range,audience_size) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,[input.organizationId ?? null,input.organizationNameAr,input.organizationNameEn,input.category,input.titleAr,input.titleEn,input.descriptionAr,input.descriptionEn,input.city,input.budgetRange,input.audienceSize]);
@@ -464,7 +468,7 @@ export async function createSponsorshipRequest(input: {
 }
 
 export async function register(input: { email: string; password: string; name: string; organizationName: string; role: SessionUser["role"] }): Promise<SessionUser> {
-  if (!databaseEnabled) {
+  if (await useDemo()) {
     return { id: `user-${randomUUID()}`, email: input.email, name: input.name, locale: "ar", role: input.role, organizationId: `org-${randomUUID()}`, organizationName: input.organizationName };
   }
   if (!pool) throw new Error("Database unavailable");

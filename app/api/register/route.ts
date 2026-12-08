@@ -1,7 +1,7 @@
 import { clientAddress, limitRequest } from "@/lib/request-rate-limit";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { databaseEnabled, pool } from "@/lib/db";
+import { databaseEnabled, isDatabaseReachable, pool } from "@/lib/db";
 import { setSession } from "@/lib/session";
 import { writeAuditLog } from "@/lib/audit";
 import bcrypt from "bcryptjs";
@@ -47,16 +47,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid registration data", details: parsed.error.flatten() }, { status: 400 });
   }
 
-  const ipLimit = await limitRequest("register:ip", clientAddress(request), 15, 600);
-  if (ipLimit) return ipLimit;
-
-  if (!databaseEnabled) {
+  if (!databaseEnabled || !pool || !(await isDatabaseReachable())) {
     return NextResponse.json({ error: "Registration is not available yet. Database is not configured." }, { status: 503 });
   }
 
-  if (!pool) {
-    return NextResponse.json({ error: "Database unavailable" }, { status: 503 });
-  }
+  const ipLimit = await limitRequest("register:ip", clientAddress(request), 15, 600);
+  if (ipLimit) return ipLimit;
 
   const data = parsed.data;
 

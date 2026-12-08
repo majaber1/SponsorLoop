@@ -79,8 +79,8 @@ test.describe("Navigation structure", () => {
     await page.goto("/en");
     const footer = page.locator("footer");
     await expect(footer).toBeVisible();
-    await expect(footer.locator("text=Product")).toBeVisible();
-    await expect(footer.locator("text=Trust")).toBeVisible();
+    await expect(footer.locator("strong", { hasText: "Product" })).toBeVisible();
+    await expect(footer.locator("strong", { hasText: "Trust" })).toBeVisible();
   });
 
   test("language switcher works", async ({ page }) => {

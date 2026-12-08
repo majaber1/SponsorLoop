@@ -29,9 +29,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   if (!isLocale(locale)) return null;
   const ar = locale === "ar";
   const [session, allOpportunities, stats] = await Promise.all([
-    getSession(),
-    listOpportunities(),
-    getStats(),
+    getSession().catch(() => null),
+    listOpportunities().catch(() => []),
+    getStats().catch(() => ({ opportunities: 0, deals: 0, value: "0" })),
   ]);
   const needsAccount = databaseEnabled && !session;
   const sponsorPath = needsAccount ? "auth/sign-up?start=campaign" : "campaigns/new";
