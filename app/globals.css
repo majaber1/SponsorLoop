@@ -289,3 +289,22 @@ body:lang(ar) { font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; }
   .score-bar-row { grid-template-columns: 90px 1fr 28px; }
   .packages-grid { grid-template-columns: 1fr; }
 }
+
+/* ─── Sponsor/Creator Dashboard ─── */
+.sponsor-dashboard-section { display: grid; gap: 0; }
+.sponsor-empty-state { color: var(--muted); font-size: .92rem; padding: 20px 0; text-align: center; }
+
+/* ─── Pipeline Board ─── */
+.pipeline-board { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 16px; min-height: 320px; }
+.pipeline-column { min-width: 180px; flex: 1; background: var(--bg); border-radius: 14px; padding: 12px; }
+.pipeline-col-header { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.pipeline-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.pipeline-stage-name { font-size: .78rem; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.pipeline-count { font-size: .72rem; color: var(--muted); margin-inline-start: auto; }
+.pipeline-col-body { min-height: 200px; }
+.pipeline-empty { font-size: .78rem; color: var(--muted); text-align: center; padding: 24px 8px; }
+@media (max-width: 740px) {
+  .pipeline-board { flex-direction: column; }
+  .pipeline-column { min-width: unset; min-height: auto; }
+  .pipeline-col-body { min-height: 60px; }
+}
