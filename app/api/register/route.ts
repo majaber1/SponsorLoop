@@ -41,14 +41,14 @@ const creatorSchema = z.object({
 const schema = z.discriminatedUnion("type", [sponsorSchema, creatorSchema]);
 
 export async function POST(request: Request) {
-  const ipLimit = await limitRequest("register:ip", clientAddress(request), 15, 600);
-  if (ipLimit) return ipLimit;
-
   const body = await request.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid registration data", details: parsed.error.flatten() }, { status: 400 });
   }
+
+  const ipLimit = await limitRequest("register:ip", clientAddress(request), 15, 600);
+  if (ipLimit) return ipLimit;
 
   if (!databaseEnabled) {
     return NextResponse.json({ error: "Registration is not available yet. Database is not configured." }, { status: 503 });
