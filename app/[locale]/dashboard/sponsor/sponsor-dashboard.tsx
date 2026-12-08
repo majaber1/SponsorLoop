@@ -301,7 +301,7 @@ function ReportRow({ title, desc, status }: { title: string; desc: string; statu
         <strong style={{ fontSize: ".92rem" }}>{title}</strong>
         <p style={{ fontSize: ".82rem", color: "var(--muted)", margin: "2px 0 0" }}>{desc}</p>
       </div>
-      <span style={{ fontSize: ".75rem", padding: "3px 10px", borderRadius: 10, background: status === "ready" ? "var(--green-3)" : "#f5f5f5", color: status === "ready" ? "var(--green)" : "var(--muted)", fontWeight: 600 }}>
+      <span style={{ fontSize: ".75rem", padding: "3px 10px", borderRadius: 10, background: status === "ready" ? "var(--green-3)" : "var(--panel)", color: status === "ready" ? "var(--green)" : "var(--muted)", fontWeight: 600 }}>
         {status === "ready" ? "Ready" : "Awaiting data"}
       </span>
     </div>

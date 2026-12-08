@@ -147,11 +147,11 @@ export function AgreementsCenter({ locale }: { locale: string }) {
               </div>
 
               {selectedId === a.id && deliverables.length > 0 && (
-                <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid rgba(0,0,0,0.06)" }}>
+                <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
                   <strong style={{ fontSize: 13 }}>{isAr ? "المخرجات" : "Deliverables"}</strong>
                   <div style={{ marginTop: 8 }}>
                     {deliverables.map((d) => (
-                      <div key={d.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: "1px solid rgba(0,0,0,0.04)" }}>
+                      <div key={d.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
                         <div>
                           <span style={{ fontWeight: 500, fontSize: 14 }}>{d.title}</span>
                           {d.description && <span style={{ fontSize: 12, opacity: 0.5, marginInlineStart: 8 }}>{d.description}</span>}

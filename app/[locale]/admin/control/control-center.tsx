@@ -64,7 +64,7 @@ export function ControlCenter({ locale }: { locale: string }) {
       </div>
 
       {isStopped && (
-        <div style={{ background: "#fcecec", border: "1px solid #e8c0c0", borderRadius: 14, padding: "14px 18px", marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ background: "#3A2020", border: "1px solid #4A2525", borderRadius: 14, padding: "14px 18px", marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ fontSize: 20 }}>⚠</span>
           <div>
             <strong style={{ color: "var(--danger)", fontSize: 13 }}>{ar ? "الإيقاف الطارئ مفعّل" : "Emergency Stop Active"}</strong>
@@ -211,7 +211,7 @@ function AgentsTab({ ar, orch }: { ar: boolean; orch: unknown }) {
                 <small style={{ fontSize: 8, color: "var(--muted)" }}>{ar ? "مكتمل" : "Completed"}</small>
                 <strong style={{ display: "block", fontSize: 18, color: "var(--green)" }}>0</strong>
               </div>
-              <div style={{ background: "#f5f8f7", borderRadius: 10, padding: "10px 12px" }}>
+              <div style={{ background: "var(--panel)", borderRadius: 10, padding: "10px 12px" }}>
                 <small style={{ fontSize: 8, color: "var(--muted)" }}>{ar ? "معلق" : "Pending"}</small>
                 <strong style={{ display: "block", fontSize: 18 }}>0</strong>
               </div>

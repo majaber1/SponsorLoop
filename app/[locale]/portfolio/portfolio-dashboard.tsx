@@ -192,7 +192,7 @@ export function PortfolioDashboard({ locale }: { locale: string }) {
         ))}
       </div>
 
-      {error && <div className="panel" style={{ padding: 14, marginBottom: 16, background: "#fcecec", color: "var(--danger)", fontSize: ".88rem" }}>{error}</div>}
+      {error && <div className="panel" style={{ padding: 14, marginBottom: 16, background: "#3A2020", color: "var(--danger)", fontSize: ".88rem" }}>{error}</div>}
 
       {tab === "overview" && (
         <>

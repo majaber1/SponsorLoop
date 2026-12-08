@@ -119,7 +119,7 @@ export function PilotDealRoom({ dealId, locale }: { dealId: string; locale: Loca
             return (
               <div key={s} style={{ flex: 1, textAlign: "center", position: "relative" }}>
                 {i > 0 && <div style={{ position: "absolute", top: 14, right: "50%", left: ar ? "50%" : undefined, width: "100%", height: 3, background: isActive ? "var(--green)" : "var(--line)", zIndex: 0, transform: ar ? undefined : undefined }} />}
-                <div style={{ width: 30, height: 30, borderRadius: "50%", margin: "0 auto 8px", display: "grid", placeItems: "center", fontSize: 10, fontWeight: 800, position: "relative", zIndex: 1, background: isCurrent ? "var(--green)" : isActive ? "var(--green-3)" : "#fff", color: isCurrent ? "#fff" : isActive ? "var(--green)" : "var(--muted)", border: `2px solid ${isActive ? "var(--green)" : "var(--line)"}` }}>
+                <div style={{ width: 30, height: 30, borderRadius: "50%", margin: "0 auto 8px", display: "grid", placeItems: "center", fontSize: 10, fontWeight: 800, position: "relative", zIndex: 1, background: isCurrent ? "var(--green)" : isActive ? "var(--green-3)" : "var(--panel)", color: isCurrent ? "#fff" : isActive ? "var(--green)" : "var(--muted)", border: `2px solid ${isActive ? "var(--green)" : "var(--line)"}` }}>
                   {isActive && i < currentStageIndex ? "✓" : i + 1}
                 </div>
                 <small style={{ fontSize: 9, color: isCurrent ? "var(--ink)" : "var(--muted)", fontWeight: isCurrent ? 700 : 400 }}>
@@ -164,7 +164,7 @@ export function PilotDealRoom({ dealId, locale }: { dealId: string; locale: Loca
             {(deal.stage === "accepted" || deal.stage === "awaiting_stream") && deal.role === "creator" && (
               <div>
                 {deal.correctionReason && (
-                  <div style={{ background: "#fef3f3", border: "1px solid #f0d0d0", borderRadius: 12, padding: 12, marginBottom: 12 }}>
+                  <div style={{ background: "#3A2020", border: "1px solid #4A2525", borderRadius: 12, padding: 12, marginBottom: 12 }}>
                     <strong style={{ fontSize: 11, color: "var(--danger)" }}>{ar ? "طلب تعديل:" : "Correction requested:"}</strong>
                     <p style={{ fontSize: 12, margin: "4px 0 0" }}>{deal.correctionReason}</p>
                   </div>

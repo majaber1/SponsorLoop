@@ -180,7 +180,7 @@ export function PilotCampaignDetail({ campaignId, locale }: { campaignId: string
             </div>
           )}
           {applySuccess && (
-            <div className="panel" style={{ padding: 20, background: "var(--green-3)", borderColor: "#c5e3d4" }}>
+            <div className="panel" style={{ padding: 20, background: "var(--green-3)", borderColor: "var(--line)" }}>
               <strong style={{ color: "var(--green)" }}>{ar ? "تم إرسال طلبك بنجاح!" : "Application submitted successfully!"}</strong>
               <p style={{ fontSize: 12, color: "var(--ink-2)", margin: "8px 0 0" }}>{ar ? "سيراجع الراعي طلبك ويرسل لك العرض." : "The sponsor will review your application and send an offer."}</p>
             </div>
@@ -209,7 +209,7 @@ export function PilotCampaignDetail({ campaignId, locale }: { campaignId: string
             <div className="panel" style={{ padding: 16, marginTop: 16 }}>
               <h3 style={{ fontSize: 14, margin: "0 0 12px" }}>{ar ? "دعوة صانع محتوى" : "Invite a creator"}</h3>
               <form onSubmit={handleInvite} style={{ display: "flex", gap: 8 }}>
-                <input type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder={ar ? "البريد الإلكتروني" : "Email"} style={{ flex: 1, border: "1px solid var(--line)", borderRadius: 11, padding: "9px 11px", background: "#fff" }} />
+                <input type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder={ar ? "البريد الإلكتروني" : "Email"} style={{ flex: 1, border: "1px solid var(--line)", borderRadius: 11, padding: "9px 11px", background: "var(--panel)" }} />
                 <button type="submit" className="button button-primary compact">{ar ? "أرسل" : "Invite"}</button>
               </form>
               {inviteSuccess && <small style={{ color: "var(--green)", display: "block", marginTop: 8 }}>{ar ? "تم إرسال الدعوة" : "Invitation sent"}</small>}

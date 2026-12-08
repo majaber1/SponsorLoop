@@ -145,7 +145,7 @@ export function EvidenceCenter({ locale }: { locale: string }) {
       rejected: { en: "Rejected", ar: "مرفوض", cls: "" },
     };
     const m = map[status] ?? { en: status, ar: status, cls: "" };
-    return <span className={`stage-pill ${m.cls}`} style={status === "flagged" || status === "rejected" ? { background: "#fcecec", color: "var(--danger)" } : undefined}>{ar ? m.ar : m.en}</span>;
+    return <span className={`stage-pill ${m.cls}`} style={status === "flagged" || status === "rejected" ? { background: "#3A2020", color: "var(--danger)" } : undefined}>{ar ? m.ar : m.en}</span>;
   };
 
   return (
@@ -240,7 +240,7 @@ export function EvidenceCenter({ locale }: { locale: string }) {
         ))}
       </div>
 
-      {error && <div className="panel" style={{ padding: 14, marginBottom: 16, background: "#fcecec", color: "var(--danger)", fontSize: ".88rem" }}>{error}</div>}
+      {error && <div className="panel" style={{ padding: 14, marginBottom: 16, background: "#3A2020", color: "var(--danger)", fontSize: ".88rem" }}>{error}</div>}
 
       {loading ? (
         <p style={{ textAlign: "center", color: "var(--muted)", padding: 40 }}>{ar ? "جارٍ التحميل..." : "Loading..."}</p>
@@ -263,7 +263,7 @@ export function EvidenceCenter({ locale }: { locale: string }) {
                   <div style={{ flex: 1 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
                       <span className="badge">{ar ? etl.ar : etl.en}</span>
-                      <span className="badge" style={{ background: "#e4edf7", color: "#4c6c8d" }}>{ar ? ml.ar : ml.en}</span>
+                      <span className="badge" style={{ background: "#1E2838", color: "#7B9CC0" }}>{ar ? ml.ar : ml.en}</span>
                       {statusBadge(item.verificationStatus)}
                       {item.confidenceScore != null && (
                         <span style={{ fontSize: ".78rem", fontWeight: 700, color: item.confidenceScore >= 0.8 ? "var(--green)" : item.confidenceScore >= 0.5 ? "var(--gold)" : "var(--danger)" }}>

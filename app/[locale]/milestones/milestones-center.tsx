@@ -130,7 +130,7 @@ export function MilestonesCenter({ locale }: { locale: string }) {
           {summary && (
             <div className="kpi-grid" style={{ marginBottom: 24 }}>
               <div className="kpi-card"><span className="kpi-label">{isAr ? "الإجمالي" : "Total"}</span><span className="kpi-value">{formatSAR(summary.total)}</span></div>
-              <div className="kpi-card"><span className="kpi-label">{isAr ? "مدفوع" : "Paid"}</span><span className="kpi-value" style={{ color: "#2d8a4e" }}>{formatSAR(summary.paid)}</span></div>
+              <div className="kpi-card"><span className="kpi-label">{isAr ? "مدفوع" : "Paid"}</span><span className="kpi-value" style={{ color: "var(--green)" }}>{formatSAR(summary.paid)}</span></div>
               <div className="kpi-card"><span className="kpi-label">{isAr ? "معتمد" : "Approved"}</span><span className="kpi-value" style={{ color: "var(--green)" }}>{formatSAR(summary.approved)}</span></div>
               <div className="kpi-card"><span className="kpi-label">{isAr ? "معلّق" : "Pending"}</span><span className="kpi-value">{formatSAR(summary.pending)}</span></div>
             </div>
@@ -160,7 +160,7 @@ export function MilestonesCenter({ locale }: { locale: string }) {
                     <span style={{ display: "block", fontSize: 12, opacity: 0.5 }}>{m.percentage}%</span>
                   </div>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12, paddingTop: 12, borderTop: "1px solid rgba(0,0,0,0.06)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
                   <span className="badge" style={{ background: statusColors[m.status], color: "#fff", fontSize: 12 }}>
                     {statusLabel(m.status)}
                   </span>
@@ -188,14 +188,14 @@ export function MilestonesCenter({ locale }: { locale: string }) {
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
                     <div style={{
                       width: 32, height: 32, borderRadius: "50%",
-                      background: m.status === "paid" ? "#2d8a4e" : m.status === "approved" ? "var(--green)" : "var(--ink-muted, #8a9a94)",
+                      background: m.status === "paid" ? "var(--green)" : m.status === "approved" ? "var(--green)" : "var(--ink-muted, #8a9a94)",
                       color: "#fff", display: "flex", alignItems: "center", justifyContent: "center",
                       fontSize: 13, fontWeight: 700
                     }}>
                       {m.status === "paid" ? "✓" : m.sequenceOrder}
                     </div>
                     {i < milestones.length - 1 && (
-                      <div style={{ width: 2, flex: 1, background: "rgba(0,0,0,0.1)", marginTop: 4 }} />
+                      <div style={{ width: 2, flex: 1, background: "var(--line)", marginTop: 4 }} />
                     )}
                   </div>
                   <div style={{ flex: 1, paddingBottom: 4 }}>

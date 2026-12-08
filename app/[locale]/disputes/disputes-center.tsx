@@ -48,9 +48,9 @@ export function DisputesCenter({ locale }: { locale: string }) {
   ];
 
   const statusColor: Record<string, { bg: string; color: string }> = {
-    open: { bg: "#fcecec", color: "var(--danger)" },
+    open: { bg: "#3A2020", color: "var(--danger)" },
     investigating: { bg: "var(--gold-soft)", color: "var(--gold)" },
-    escalated: { bg: "#e9e7f6", color: "#65558e" },
+    escalated: { bg: "#1E1E38", color: "#9B8FC0" },
     resolved: { bg: "var(--green-3)", color: "var(--green)" },
   };
 
