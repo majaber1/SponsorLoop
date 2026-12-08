@@ -38,6 +38,8 @@ export type Opportunity = {
 export type CampaignInput = {
   title: string;
   objective: string;
+  startsOn?: string;
+  endsOn?: string;
   budget: number;
   city?: string;
   categories?: OpportunityCategory[];
@@ -160,7 +162,22 @@ export type DealStage =
   | "settlement_pending"
   | "settled"
   | "performance_reporting"
-  | "completed";
+  | "completed"
+  | "offer"
+  | "accepted"
+  | "awaiting_stream"
+  | "awaiting_evidence_approval"
+  | "disputed"
+  | "cancelled";
+
+export type PilotDealStage =
+  | "offer"
+  | "accepted"
+  | "awaiting_stream"
+  | "awaiting_evidence_approval"
+  | "completed"
+  | "disputed"
+  | "cancelled";
 
 export type Deal = {
   id: string;
@@ -174,4 +191,67 @@ export type Deal = {
   currency: "SAR";
   stage: DealStage;
   updatedAt: string;
+  dealType?: "standard" | "pilot";
+  payoutAmount?: number;
+  streamScheduledAt?: string;
+  deliverables?: string[];
+  logoUrl?: string;
+  mentionScript?: string;
+  disclosureInstructions?: string;
+  recordingUrl?: string;
+  recordingTimestamps?: string;
+  correctionReason?: string;
+  completedAt?: string;
+};
+
+export const sponsorshipOfferReplies = ["accepted", "declined", "changes_requested"] as const;
+export type SponsorshipOfferReply = (typeof sponsorshipOfferReplies)[number];
+
+export type PilotStage = "offer" | "accepted" | "awaiting_stream" | "awaiting_evidence_approval" | "completed" | "disputed" | "cancelled";
+
+export type PilotCampaign = {
+  id: string;
+  organizationId: string;
+  organizationNameAr: string;
+  organizationNameEn: string;
+  ownerUserId?: string;
+  title: string;
+  objective: string;
+  budget: number;
+  payoutAmount: number;
+  currency: "SAR";
+  streamDate: string;
+  inviteCode?: string;
+  maxSlots: number;
+  deliverables: string[];
+  eligibility: { minFollowers?: number; categories?: string[]; note?: string };
+  logoUrl?: string;
+  mentionScript?: string;
+  disclosureText?: string;
+  status: string;
+  createdAt: string;
+};
+
+export type Application = {
+  id: string;
+  campaignId: string;
+  applicantUserId: string;
+  applicantOrgId: string;
+  applicantName: string;
+  channelUrl: string;
+  proposedStreamTime?: string;
+  note?: string;
+  status: "pending" | "offered" | "accepted" | "rejected" | "withdrawn";
+  createdAt: string;
+};
+
+export type PilotDeal = Deal & {
+  pilotStage: PilotStage;
+  applicationId?: string;
+  evidenceUrl?: string;
+  evidenceTimestamps?: string;
+  evidenceSubmittedAt?: string;
+  evidenceReviewedAt?: string;
+  evidenceReviewNote?: string;
+  streamDeadline?: string;
 };

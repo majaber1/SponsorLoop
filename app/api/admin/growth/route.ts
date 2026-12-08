@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { databaseEnabled } from "@/lib/db";
 import { getSession } from "@/lib/session";
+import { writeAuditLog } from "@/lib/audit";
 import {
   createGrowthLead,
   createOutreachDraft,
@@ -98,6 +99,9 @@ export async function POST(request: Request) {
         const item = dashboard.outreach.find((x) => x.id === input.id);
         if (item) await updateGrowthLead(item.leadId, { status: "joined" });
       }
+    }
+    if (session) {
+      await writeAuditLog(session, `growth_${input.action}`, "growth", "id" in input ? input.id : "leadId" in input ? input.leadId : "new", null, { action: input.action });
     }
     return NextResponse.json(await getGrowthDashboard(), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

@@ -37,6 +37,8 @@
   ],
   "exclude": [
     "node_modules",
-    ".tmp-match-test"
+    ".tmp-match-test",
+    "e2e",
+    "playwright.config.ts"
   ]
 }

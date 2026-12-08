@@ -5,7 +5,7 @@ import { listOpportunities } from "@/lib/repository";
 export default async function ComparePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) return null;
-  const items = await listOpportunities();
+  const items = await listOpportunities().catch(() => []);
   return (
     <section className="page-section">
       <div className="container">

@@ -7,7 +7,7 @@ export default async function InsightsPage({ params }: { params: Promise<{ local
   const { locale } = await params;
   if (!isLocale(locale)) return null;
   const ar = locale === "ar";
-  const opportunities = await listOpportunities();
+  const opportunities = await listOpportunities().catch(() => []);
 
   const totalOpportunities = opportunities.length;
   const avgPrice = Math.round(opportunities.reduce((s, o) => s + o.startingPrice, 0) / totalOpportunities);

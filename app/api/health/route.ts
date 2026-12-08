@@ -2,10 +2,20 @@ import { NextResponse } from "next/server";
 import { databaseEnabled, query } from "@/lib/db";
 
 export async function GET() {
-  let database = "demo";
+  let database = process.env.NODE_ENV === "production" ? "not_configured" : "demo";
+  let schema = databaseEnabled ? "unknown" : "not_configured";
   if (databaseEnabled) {
     try {
-      await query("SELECT 1");
+      const check = await query<{ migrated: boolean }>(
+        `SELECT to_regclass('web_sessions') IS NOT NULL
+            AND to_regclass('request_rate_limits') IS NOT NULL
+            AND to_regclass('campaigns') IS NOT NULL
+            AND to_regclass('deals') IS NOT NULL
+            AND to_regclass('creative_submissions') IS NOT NULL
+            AND to_regclass('agreements') IS NOT NULL
+            AS migrated`,
+      );
+      schema = check.rows[0]?.migrated ? "ready" : "migration_required";
       database = "connected";
     } catch {
       database = "error";
@@ -20,10 +30,11 @@ export async function GET() {
   ].every((key) => Boolean(process.env[key]));
 
   return NextResponse.json({
-    status: database === "error" ? "degraded" : "ok",
+    status: database === "error" || database === "not_configured" || schema === "migration_required" ? "degraded" : "ok",
     app: "SponsorLoop",
     version: "2.0.0",
     database,
+    schema,
     ai: process.env.OPENAI_API_KEY ? "openai-configured" : "deterministic-fallback",
     aiModel: process.env.OPENAI_MODEL || "gpt-5.4-mini",
     storage: r2Configured ? "configured" : "not_configured",

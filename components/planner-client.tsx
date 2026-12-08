@@ -14,24 +14,29 @@ const categoryOptions: { id: OpportunityCategory; ar: string; en: string }[] = [
   { id: "gaming", ar: "Gaming", en: "Gaming" }
 ];
 
-export function PlannerClient({ locale, initialBudget = 50000, initialObjective = "leads" }: { locale: Locale; initialBudget?: number; initialObjective?: string }) {
+export function PlannerClient({ locale, initialBudget = 50000, initialObjective = "leads", initialCity = "Riyadh", initialAudience = "", campaignId }: { locale: Locale; initialBudget?: number; initialObjective?: string; initialCity?: string; initialAudience?: string; campaignId?: string }) {
   const ar = locale === "ar";
   const [budget,setBudget] = useState(initialBudget);
   const [objective,setObjective] = useState(initialObjective);
-  const [city,setCity] = useState("Riyadh");
-  const [audience,setAudience] = useState("CIO, CISO, Technology");
+  const [city,setCity] = useState(initialCity);
+  const [audience,setAudience] = useState(initialAudience);
   const [categories,setCategories] = useState<OpportunityCategory[]>([]);
   const [results,setResults] = useState<MatchResult[]>([]);
   const [mode,setMode] = useState("");
   const [narrative,setNarrative] = useState<{summaryAr:string;summaryEn:string} | null>(null);
-  const [loading,setLoading] = useState(false);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState(false);
 
   const run = async () => {
     setLoading(true);
+    setError(false);
     try {
-      const response = await fetch("/api/match", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Planner", objective, budget, city, categories: categories.length ? categories : undefined, audience: audience.split(",").map((x)=>x.trim()).filter(Boolean) }) });
+      const response = await fetch("/api/match", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Planner", objective, budget, city, categories: categories.length ? categories : undefined, audience: audience.split(/[,،]/).map((x)=>x.trim()).filter(Boolean) }) });
+      if (!response.ok) throw new Error("Matching failed");
       const json = await response.json();
       setResults(json.data ?? []); setMode(json.mode ?? ""); setNarrative(json.aiNarrative ?? null);
+    } catch {
+      setResults([]); setNarrative(null); setError(true);
     } finally { setLoading(false); }
   };
   useEffect(()=>{ void run(); // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -57,8 +62,8 @@ export function PlannerClient({ locale, initialBudget = 50000, initialObjective 
     <section className="planner-results">
       <div className="results-head"><div><span className="eyebrow">SponsorLoop AI</span><h1>{ar ? "أفضل الفرص لهذه الحملة" : "Best opportunities for this campaign"}</h1><p>{ar ? "الترتيب مبني على ملاءمة الجمهور والهدف والميزانية والموقع والثقة والأداء والتوافر." : "Ranking combines audience, objective, budget, geography, trust, performance and availability."}</p></div><span className="mode-pill">{mode === "deterministic+openai" ? "Scoring + OpenAI" : ar ? "تقييم قابل للتفسير" : "Explainable scoring"}</span></div>
       {results.length>0 && <div className="recommendation-summary panel"><div><small>{ar ? "الخطة المقترحة — أفضل 3" : "Suggested mix — top 3"}</small><strong>{mixTotal.toLocaleString()} SAR</strong></div><div><small>{ar ? "من ميزانية" : "of budget"}</small><strong>{budget.toLocaleString()} SAR</strong></div><div><small>{ar ? "المتبقي" : "Remaining"}</small><strong>{Math.max(0,budget-mixTotal).toLocaleString()} SAR</strong></div></div>}
-      {narrative && <div className="ai-note panel"><Sparkles/><div><strong>{ar?"تفسير ChatGPT":"ChatGPT explanation"}</strong><p>{ar?narrative.summaryAr:narrative.summaryEn}</p></div></div>}
-      <div className="opportunity-grid">{suggestedMix.map((result)=><div key={result.opportunity.id} className="match-wrap"><OpportunityCard locale={locale} item={result.opportunity} score={result.score}/><div className="match-reasons">{(ar?result.reasonsAr:result.reasonsEn).slice(0,3).map((x)=><span key={x}>• {x}</span>)}</div></div>)}</div>
+      {error && <p role="alert">{ar ? "تعذر تحميل الفرص. حاول مرة أخرى." : "Could not load opportunities. Try again."}</p>}{!loading && !error && suggestedMix.length === 0 && <p role="status">{ar ? "لا توجد فرص تناسب الميزانية الحالية." : "No opportunities fit the current budget."}</p>}{narrative && <div className="ai-note panel"><Sparkles/><div><strong>{ar?"تفسير ChatGPT":"ChatGPT explanation"}</strong><p>{ar?narrative.summaryAr:narrative.summaryEn}</p></div></div>}
+      <div className="opportunity-grid">{suggestedMix.map((result)=><div key={result.opportunity.id} className="match-wrap"><OpportunityCard locale={locale} item={result.opportunity} score={result.score} campaignId={campaignId}/><div className="match-reasons">{(ar?result.reasonsAr:result.reasonsEn).slice(0,3).map((x)=><span key={x}>• {x}</span>)}</div></div>)}</div>
     </section>
   </div>;
 }
