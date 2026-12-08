@@ -435,11 +435,9 @@ body:lang(ar) { font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; }
 .sl-btn-outline:hover { border-color: var(--sl-lime); color: var(--sl-lime); }
 .sl-btn.compact { padding: 10px 16px; font-size: .88rem; }
 
-/* Hero visual placeholder */
+/* Hero image */
 .sl-hero-visual { display: flex; justify-content: center; align-items: center; }
-.sl-hero-img-placeholder { width: 100%; max-width: 440px; aspect-ratio: 4/3; background: linear-gradient(135deg, #1E2638, #252D3E); border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 1px solid var(--sl-border); }
-.sl-hero-img-icon { font-size: 72px; line-height: 1; }
-.sl-hero-img-placeholder > span { font-size: .88rem; color: var(--sl-muted); font-weight: 600; }
+.sl-hero-img { width: 100%; max-width: 520px; aspect-ratio: 4/3; object-fit: cover; object-position: center 20%; border-radius: 24px; border: 1px solid var(--sl-border); }
 
 /* Opportunities section */
 .sl-opportunities { padding: 56px 0 72px; }
@@ -462,7 +460,8 @@ body:lang(ar) { font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; }
 .sl-opp-time::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sl-lime); display: inline-block; }
 .sl-opp-payout { font-size: 1.1rem; font-weight: 800; color: var(--sl-lime); }
 
-.sl-opp-placeholder { pointer-events: none; }
+.sl-opp-placeholder { pointer-events: none; opacity: .75; }
+.sl-example-label { grid-column: 1 / -1; font-size: .82rem; color: var(--sl-muted); font-style: italic; margin: 0 0 -8px; }
 .sl-opp-footer { margin-top: 24px; text-align: center; }
 
 /* Mobile */
@@ -473,7 +472,9 @@ body:lang(ar) { font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; }
   .sl-opp-grid { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 600px) {
-  .sl-hero-visual { display: none; }
+  .sl-hero-visual { order: 2; }
+  .sl-hero-content { order: 1; }
+  .sl-hero-img { max-width: 100%; aspect-ratio: 16/9; }
   .sl-opp-grid { grid-template-columns: 1fr; }
   .sl-hero-ctas { flex-direction: column; }
   .sl-btn { width: 100%; justify-content: center; }
@@ -493,6 +494,7 @@ body:lang(ar) { font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; }
 .app-shell:has(.sl-home) .topbar .main-nav a:hover { background: rgba(199, 249, 90, .08); color: #C7F95A; }
 .app-shell:has(.sl-home) .topbar .icon-button { border-color: #2A303C; background: rgba(255,255,255,.05); }
 .app-shell:has(.sl-home) .topbar .brand-mark { background: linear-gradient(145deg, #C7F95A, #a8d94a); color: #10141B; }
+.app-shell:has(.sl-home) .main-nav .nav-app { display: none; }
 
 /* Override footer for homepage dark theme */
 .app-shell:has(.sl-home) .footer { background: #0C0F15; border-top-color: #2A303C; color: #8B9099; }

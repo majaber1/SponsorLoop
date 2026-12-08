@@ -20,15 +20,17 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
             <span><strong>SponsorLoop</strong><small>{t.tagline}</small></span>
           </Link>
           <nav className="main-nav" aria-label="Primary">
-            <Link href={localePath(locale, "marketplace")}>{t.nav.marketplace}</Link>
-            <Link href={localePath(locale, "planner")}><Sparkles size={16}/>{t.nav.planner}</Link>
-            <Link href={localePath(locale, "deals")}>{t.nav.deals}</Link>
-            <Link href={localePath(locale, "creative")}>{t.nav.creative}</Link>
-            <Link href={localePath(locale, "evidence")}>{t.nav.evidence}</Link>
-            <Link href={localePath(locale, "portfolio")}>{t.nav.portfolio}</Link>
-            <Link href={localePath(locale, "analytics")}><BarChart size={16}/>{locale === "ar" ? "التحليلات" : "Analytics"}</Link>
-            <Link href={localePath(locale, "compliance")}>{t.nav.compliance}</Link>
-            <Link href={localePath(locale, "pricing")}>{t.nav.pricing}</Link>
+            <Link href={localePath(locale)} className="nav-home">{locale === "ar" ? "الرئيسية" : "Home"}</Link>
+            <Link href={localePath(locale, "marketplace")} className="nav-public">{locale === "ar" ? "فرص الرعاية" : "Sponsorship Opportunities"}</Link>
+            <Link href={localePath(locale, "marketplace")} className="nav-public">{locale === "ar" ? "صنّاع المحتوى" : "Creators"}</Link>
+            <Link href={localePath(locale, "planner")} className="nav-app"><Sparkles size={16}/>{t.nav.planner}</Link>
+            <Link href={localePath(locale, "deals")} className="nav-app">{t.nav.deals}</Link>
+            <Link href={localePath(locale, "creative")} className="nav-app">{t.nav.creative}</Link>
+            <Link href={localePath(locale, "evidence")} className="nav-app">{t.nav.evidence}</Link>
+            <Link href={localePath(locale, "portfolio")} className="nav-app">{t.nav.portfolio}</Link>
+            <Link href={localePath(locale, "analytics")} className="nav-app"><BarChart size={16}/>{locale === "ar" ? "التحليلات" : "Analytics"}</Link>
+            <Link href={localePath(locale, "compliance")} className="nav-app">{t.nav.compliance}</Link>
+            <Link href={localePath(locale, "pricing")} className="nav-app">{t.nav.pricing}</Link>
           </nav>
           <div className="nav-actions">
             {!databaseEnabled && <span className="demo-badge"><span className="pulse-dot"/>{t.common.demo}</span>}

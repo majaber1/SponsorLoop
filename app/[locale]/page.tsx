@@ -45,10 +45,14 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             </div>
           </div>
           <div className="sl-hero-visual">
-            <div className="sl-hero-img-placeholder" aria-label={ar ? "صانع محتوى سعودي" : "Saudi creator"} role="img">
-              <div className="sl-hero-img-icon">🎮</div>
-              <span>{ar ? "صانع محتوى" : "Creator"}</span>
-            </div>
+            <img
+              className="sl-hero-img"
+              src="/images/hero-creator.webp"
+              alt={ar ? "صانع محتوى سعودي في استوديو ألعاب" : "Saudi creator in a gaming studio"}
+              width={560}
+              height={420}
+              loading="eager"
+            />
           </div>
         </div>
       </section>
@@ -119,25 +123,26 @@ function translateType(cat: string): string {
 
 function placeholderCards(ar: boolean) {
   const cards = [
-    { type: ar ? "بث ألعاب عربي" : "Arabic Gaming Stream", platform: "YouTube", payout: "١٬٥٠٠", payoutEn: "1,500" },
-    { type: ar ? "بودكاست تقني" : "Tech Podcast", platform: "Spotify", payout: "٢٬٠٠٠", payoutEn: "2,000" },
-    { type: ar ? "فعالية رياضية" : "Sports Event", platform: "Live", payout: "٥٬٠٠٠", payoutEn: "5,000" },
+    { type: ar ? "بث ألعاب عربي" : "Arabic Gaming Stream", payout: "١٬٥٠٠", payoutEn: "1,500" },
+    { type: ar ? "بودكاست تقني" : "Tech Podcast", payout: "٢٬٠٠٠", payoutEn: "2,000" },
+    { type: ar ? "فعالية رياضية" : "Sports Event", payout: "٥٬٠٠٠", payoutEn: "5,000" },
   ];
-  return cards.map((c, i) => (
-    <div key={i} className="sl-opp-card sl-opp-placeholder">
-      <div className="sl-opp-cover">
-        <span className="sl-opp-type">{c.type}</span>
-      </div>
-      <div className="sl-opp-body">
-        <h3>{c.type}</h3>
-        <div className="sl-opp-meta">
-          <span className="sl-opp-platform">{c.platform}</span>
-          <span className="sl-opp-time">{ar ? "الرياض" : "Riyadh"}</span>
+  return (
+    <>
+      <p className="sl-example-label">{ar ? "أمثلة على الفرص المتاحة" : "Example opportunities"}</p>
+      {cards.map((c, i) => (
+        <div key={i} className="sl-opp-card sl-opp-placeholder">
+          <div className="sl-opp-cover">
+            <span className="sl-opp-type">{c.type}</span>
+          </div>
+          <div className="sl-opp-body">
+            <h3>{c.type}</h3>
+            <div className="sl-opp-payout">
+              {ar ? c.payout : c.payoutEn} {ar ? "ريال" : "SAR"}
+            </div>
+          </div>
         </div>
-        <div className="sl-opp-payout">
-          {ar ? c.payout : c.payoutEn} {ar ? "ريال" : "SAR"}
-        </div>
-      </div>
-    </div>
-  ));
+      ))}
+    </>
+  );
 }
