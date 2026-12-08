@@ -303,6 +303,8 @@ body:lang(ar) { font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; }
 .pipeline-count { font-size: .72rem; color: var(--muted); margin-inline-start: auto; }
 .pipeline-col-body { min-height: 200px; }
 .pipeline-empty { font-size: .78rem; color: var(--muted); text-align: center; padding: 24px 8px; }
+.pipeline-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 8px; }
+.pipeline-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.06); }
 @media (max-width: 740px) {
   .pipeline-board { flex-direction: column; }
   .pipeline-column { min-width: unset; min-height: auto; }
